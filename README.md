@@ -102,7 +102,7 @@ Copy `luce-network-card.js` to `/config/www/`, add the dashboard resource `/loca
 | --- | --- |
 | [TP-Link Deco](https://github.com/amosyuen/ha-tplink-deco) (automatic) | Every Deco becomes a node (the `master` is the router). Every client tracker becomes a device with `down_kilobytes_per_s` / `up_kilobytes_per_s`, `connection_type` and its Deco. `sensor.<deco>_total_down/up` is used for the Internet. |
 | [Google Wifi Foyer](https://github.com/bkflatekvaal/ha-google-wifi-foyer) (automatic) | One tracker per Google Wifi / Nest Wifi client with `access_point_name`, `access_point_room`, `connection_type`, `wireless_band`, `manufacturer`. Each Wifi point becomes a node; clients sit under the point they use. No rates (Foyer has none). |
-| [Google WiFi Insights](https://github.com/spkon/ha_google_wifi) (automatic) | Devices of the `google_wifi_insights` integration: per-client traffic sensors, signal (dBm), band, connection type and associated point, read from the HA device registry. |
+| [Google WiFi Insights](https://github.com/spkon/ha_google_wifi) (automatic, recommended for Google/Nest Wifi) | Read from the `gwi_*` attributes of its entities: every Wifi point becomes a node (the `is_root` point is the Google node, so give that node `google: true`), every connected client sits under the point it uses with live ↓/↑ (Mbit/s), band, wired/wireless, RSSI and connection quality. Devices Google calls "Unnamed device" take their NetAlertX name. |
 | Any integration | For every device the card also looks at sensors on the same HA device: data-rate sensors become ↓/↑ (by name: down/rx/received vs up/tx/sent), a `signal_strength` sensor becomes the signal. Maker, model and room come from the device registry. |
 | `wan` | Data-rate sensors for the Internet line |
 | `nodes`, `devices` | Promote an entity to a node (for example a second router behind the gateway) or add any entity as a device |
@@ -176,7 +176,7 @@ devices:
 | `google` | `false` disables Google Wifi auto-discovery |
 | `google_primary` | Name or room of the Google Wifi point that is the router |
 | `netalertx` | NetAlertX device-list sensor, or `{entity, parent, points}` (`points`: regex for Wifi-point names); `false` to ignore |
-| `google_platforms` | Registry platforms read as Google clients, default `[google_wifi_insights]` |
+| `google_platforms` | Extra registry platforms read as clients (device-registry heuristics), default none |
 | `show_offline` | Also draw clients that are not home |
 | `max_devices` | Devices per zone before the rest go into "+N more", default 32 (60 expanded) |
 | `stale_after` | Minutes without updates before the "data stuck" alert, default 5 |

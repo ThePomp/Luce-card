@@ -103,7 +103,7 @@ const STR = {
     netOff: "Internet non raggiungibile", nodeOff: "{n} non risponde", stale: "Dati fermi da {m} min",
     demo: "dati di esempio", live: "Live", ago: "{s} fa", now: "adesso", expand: "Espandi", fit: "Adatta",
     footer: "Luce Network {v} · dati da Home Assistant", more: "+{n} altri", unmeasured: "traffico non attribuito",
-    unknownLink: "non noto",
+    unknownLink: "non noto", quality: "Qualità", q_excellent: "ottima", q_good: "buona", q_fair: "discreta", q_weak: "debole",
   },
   en: {
     map: "Map", flow: "Flow", internet: "Internet", clients: "clients",
@@ -123,7 +123,7 @@ const STR = {
     netOff: "Internet unreachable", nodeOff: "{n} is not responding", stale: "Data stuck for {m} min",
     demo: "sample data", live: "Live", ago: "{s} ago", now: "now", expand: "Expand", fit: "Fit",
     footer: "Luce Network {v} · data from Home Assistant", more: "+{n} more", unmeasured: "unattributed traffic",
-    unknownLink: "unknown",
+    unknownLink: "unknown", quality: "Quality", q_excellent: "excellent", q_good: "good", q_fair: "fair", q_weak: "weak",
   },
 };
 
@@ -134,7 +134,7 @@ const UNIT_BPS = {
   "kb/s": 125, "Mb/s": 125e3, "Gb/s": 125e6, "bps": 1 / 8, "Kbps": 125, "Mbps": 125e3,
 };
 const OFF_STATES = new Set(["off", "unavailable", "unknown", "not_home", "away", "disconnected", "offline", "false", ""]);
-const SOURCE_NAMES = { netalertx: "NetAlertX", tplink_deco: "TP-Link Deco", google_wifi_foyer: "Google Wifi (Foyer)", google_wifi_insights: "Google WiFi Insights", demo: "dati di esempio" };
+const SOURCE_NAMES = { google: "Google Wifi", netalertx: "NetAlertX", tplink_deco: "TP-Link Deco", google_wifi_foyer: "Google Wifi (Foyer)", google_wifi_insights: "Google WiFi Insights", demo: "dati di esempio" };
 const TAU = Math.PI * 2;
 const ISO_X = Math.cos(Math.PI / 6);
 const ISO_Y = 0.5;
@@ -570,7 +570,9 @@ class LuceNetworkCard extends HTMLElement {
     gateway.parent = "internet";
 
     /* Google Wifi / Nest Wifi clients (Foyer trackers, Google WiFi Insights devices) */
-    if (c.google !== false) this._google(items, byId, add, gateway, trackers, showOff);
+    this._gMacs = new Set();
+    this._gPoints = false;
+    if (c.google !== false) { this._insights(items, byId, add, gateway, states, showOff); this._google(items, byId, add, gateway, trackers, showOff); }
     this._netalertx(items, byId, add, gateway, showOff);
 
     (c.devices || []).forEach((x) => fromCfg(x, "device"));
@@ -624,7 +626,7 @@ class LuceNetworkCard extends HTMLElement {
     const st = cfg.entity ? this._state(cfg.entity) : Object.values(this._hass.states).find((s) => s.entity_id.startsWith("sensor.") && Array.isArray(s.attributes.devices) && s.attributes.devices.length && s.attributes.devices[0] && s.attributes.devices[0].mac !== undefined && s.attributes.devices[0].name !== undefined);
     if (!st || !Array.isArray(st.attributes.devices)) return;
     const anchor = (cfg.parent && (byId.get(cfg.parent) || items.find((n) => n.key === cfg.parent || n.entity === cfg.parent || n.name === cfg.parent))) || this._anchor(items, gateway);
-    const seenMac = new Set(items.filter((n) => n.mac).map((n) => normMac(n.mac)));
+    const seenMac = new Set([...items.filter((n) => n.mac).map((n) => normMac(n.mac)), ...(this._gMacs || [])]);
     const seenIp = new Set(items.filter((n) => n.ip).map((n) => String(n.ip)));
     const byMac = new Map(items.filter((n) => n.mac).map((n) => [normMac(n.mac), n]));
     const apRe = cfg.points ? new RegExp(cfg.points, "i") : /wifi ?point|punto ?mesh|mesh ?point|nest ?wifi|google ?wifi|onhub|access ?point|repeater|extender|\brouter\b/i;
@@ -637,7 +639,8 @@ class LuceNetworkCard extends HTMLElement {
       if (seenMac.has(mac)) continue;
       seenMac.add(mac);
       if (d.ip) seenIp.add(String(d.ip));
-      if (/onhub|\brouter\b/i.test(d.name) || /\.1$/.test(d.ip || "")) {
+      if (this._gPoints || /onhub|\brouter\b/i.test(d.name) || /\.1$/.test(d.ip || "")) {
+        if (this._gPoints) continue;
         anchor.lanIp = anchor.lanIp || d.ip; anchor.maker = anchor.maker || clean(d.vendor); byMac.set(mac, anchor);
         continue;
       }
@@ -659,6 +662,69 @@ class LuceNetworkCard extends HTMLElement {
         model: d.type || "", kind, online: d.online !== false, parent: (p || anchor).id, link: d.ssid ? "wifi" : "wifi", linkUnknown: !d.ssid, room: d.location || null,
       });
     }
+  }
+
+  /* Google WiFi Insights: points and clients are read from the gwi_* attributes of its entities */
+  _insights(items, byId, add, gateway, states, showOff) {
+    const pts = states.filter((s) => s.attributes.gwi_kind === "point");
+    const cls = states.filter((s) => s.attributes.gwi_kind === "client" && s.attributes.gwi_metric === "connected");
+    if (!pts.length && !cls.length) return;
+    const anchor = this._anchor(items, gateway);
+    const nx = this._nxNames();
+    const P = new Map();
+    for (const s of pts) {
+      const a = s.attributes, id = a.gwi_item_id;
+      if (!id) continue;
+      const p = P.get(id) || { id, name: a.device_name };
+      if (a.gwi_metric === "mesh_quality") { p.root = a.is_root === true; p.quality = OFF_STATES.has(String(s.state)) ? null : s.state; }
+      else if (a.gwi_metric === "online") { p.online = s.state === "on"; p.entity = s.entity_id; }
+      else if (a.gwi_metric === "ip_address" && !OFF_STATES.has(String(s.state))) p.ip = s.state;
+      else if (a.gwi_metric === "backhaul_type" && !OFF_STATES.has(String(s.state))) p.backhaul = /wire|ethernet|lan/i.test(s.state) && !/wireless/i.test(s.state) ? "wired" : "wifi";
+      else if (a.gwi_metric === "hardware_type" && !OFF_STATES.has(String(s.state))) p.model = s.state;
+      P.set(id, p);
+    }
+    const nodeOf = new Map();
+    for (const p of P.values()) {
+      this._gPoints = true;
+      if (p.root || (!p.ip ? false : /\.1$/.test(p.ip) && ![...P.values()].some((q) => q.root))) {
+        anchor.room = anchor.room || p.name; anchor.lanIp = p.ip || anchor.lanIp; anchor.quality = p.quality; anchor.maker = anchor.maker || "Google";
+        if (p.model && !anchor.model) anchor.model = p.model;
+        nodeOf.set(p.id, anchor);
+        continue;
+      }
+      nodeOf.set(p.id, add({
+        id: `gpt:${p.id}`, type: "node", kind: "mesh", source: "google_wifi_insights", name: p.name, room: p.name, ip: p.ip, entity: p.entity,
+        model: p.model || "Google Wifi point", maker: "Google", parent: anchor.id, link: p.backhaul || "wifi", online: p.online !== false, quality: p.quality,
+      }));
+    }
+    const seen = new Set(items.filter((n) => n.mac).map((n) => normMac(n.mac)));
+    for (const s of cls) {
+      const a = s.attributes, mac = normMac(a.mac_address);
+      if (mac) this._gMacs.add(mac);
+      const online = s.state === "on";
+      if (!online && !showOff) continue;
+      if (mac && seen.has(mac)) continue;
+      if (mac) seen.add(mac);
+      let name = String(a.ha_device_name || a.google_name || a.device_name || "").trim();
+      if (!name || /^unnamed/i.test(name)) name = (mac && nx.get(mac)) || a.ip_address || name || "?";
+      const node = nodeOf.get(a.ap_id) || anchor;
+      const wired = /wired/i.test(a.connection_type || "") && !/wireless/i.test(a.connection_type || "");
+      const mbps = (v) => { const x = num(v); return x == null ? null : x * 125000; };
+      add({
+        id: mac ? `mac:${mac}` : `gwi:${a.gwi_item_id}`, type: "device", source: "google_wifi_insights", entity: s.entity_id,
+        name, mac: a.mac_address, ip: a.ip_address, online, parent: node.id, link: wired ? "wired" : "wifi", band: wired ? null : parseBand(a.wireless_band),
+        down: mbps(a.download_mbps), up: mbps(a.upload_mbps), signal: num(a.rssi), quality: a.signal_quality || null,
+        hint: `${a.google_name || ""} ${(mac && nx.get(mac)) || ""}`,
+      });
+    }
+  }
+
+  /* MAC → name from the NetAlertX sensor, to name devices Google calls "Unnamed device" */
+  _nxNames() {
+    const m = new Map();
+    const st = Object.values(this._hass.states).find((s) => s.entity_id.startsWith("sensor.") && Array.isArray(s.attributes.devices) && s.attributes.devices[0] && s.attributes.devices[0].mac !== undefined && s.attributes.devices[0].name !== undefined);
+    if (st) for (const d of st.attributes.devices) if (d && d.mac && d.name && !/^\(?unknown/i.test(d.name)) m.set(normMac(d.mac), d.name);
+    return m;
   }
 
   _google(items, byId, add, gateway, trackers, showOff) {
@@ -696,8 +762,8 @@ class LuceNetworkCard extends HTMLElement {
       });
     }
     /* Device-registry based integrations (Google WiFi Insights and similar) */
-    const plats = c.google_platforms || ["google_wifi_insights"];
-    if (!h.entities || !h.devices) return;
+    const plats = c.google_platforms || [];
+    if (!plats.length || !h.entities || !h.devices) return;
     const byDev = new Map();
     for (const e of Object.values(h.entities)) {
       if (!plats.includes(e.platform) || !e.device_id) continue;
@@ -1689,10 +1755,14 @@ ${this._rates(i.d, i.u, this._t("attributed", { p: pd.toFixed(0) }), this._t("at
   _readout(n) {
     const d = this._disp.get(n.id) || { d: 0, u: 0 }, i = this._disp.get("internet") || { d: 0, u: 0 };
     const p = this._graph.byId.get(n.parent);
-    const pd = i.d > 0 ? (100 * d.d) / i.d : 0, pu = i.u > 0 ? (100 * d.u) / i.u : 0;
+    let td = 0, tu = 0;
+    for (const x of this._graph.items) if (x.type === "device" || (x.type === "cluster" && x.down != null)) { const v = this._disp.get(x.id); if (v) { td += v.d; tu += v.u; } }
+    const D = Math.max(i.d, td), U = Math.max(i.u, tu);
+    const pd = D > 0 ? Math.min(100, (100 * d.d) / D) : 0, pu = U > 0 ? Math.min(100, (100 * d.u) / U) : 0;
     const sub = n.type === "cluster" ? this._pathText(n) : `${this._linkText(n)}${p ? ` · ${this._lang() === "it" ? "su" : "on"} ${p.name}` : ""}`;
     const grid = [];
     if (n.signal != null) grid.push([this._t("signal"), `${n.signal} dBm`]);
+    if (n.quality) grid.push([this._t("quality"), this._t(`q_${n.quality}`)]);
     grid.push([this._t("path"), this._pathText(n)]);
     if (n.ip) grid.push([this._t("ip"), n.ip]);
     if (n.mac) grid.push([this._t("mac"), String(n.mac).replace(/-/g, ":").toUpperCase()]);
