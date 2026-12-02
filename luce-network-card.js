@@ -59,12 +59,12 @@ const KIND_FAMILY = {
 };
 const KIND_RULES = [
   ["console", /playstation|\bps[345]\b|xbox|nintendo|steam ?deck|game ?console/i],
-  ["cast", /chromecast|google ?tv|streaming/i],
+  ["cast", /chromecast|google ?tv|google ?cast|streaming|decoder|\bsky\b|humax/i],
   ["tv", /\btv\b|televis|oled|qled|bravia|webos|tizen|fire ?tv|apple ?tv|shield|\[tv\]|television/i],
   ["speaker", /speaker|sonos|nest ?(mini|audio|hub)|google ?(home|nest)|\becho\b|alexa|homepod|soundbar|cassa|smart ?display/i],
   ["watch", /watch|orologio|wearable/i],
   ["tablet", /\bpad\b|ipad|tablet|\btab\b|kindle|galaxy ?tab/i],
-  ["phone", /phone|iphone|pixel|galaxy|oneplus|honor|xiaomi|redmi|huawei|cell|smartphone|motorola|oppo|realme|android/i],
+  ["phone", /phone|iphone|pixel|galaxy|oneplus|honor|xiaomi|redmi|huawei|\bcell|smartphone|motorola|oppo|realme|android/i],
   ["laptop", /laptop|macbook|notebook|thinkpad|portatile|surface|chromebook/i],
   ["desktop", /desktop|\bpc\b|imac|workstation|mac ?mini|mac ?studio|gaming|computer/i],
   ["doorbell", /doorbell|campanello/i],
@@ -73,15 +73,15 @@ const KIND_RULES = [
   ["nas", /\bnas\b|synology|qnap|ugreen|server|\bnuc\b|raspberry|\bpi\b|proxmox|unraid|storage/i],
   ["hub", /home ?assistant|hassio|zigbee|z-?wave|bridge|\bhub\b|coordinator|homey/i],
   ["car", /\bcar\b|\bauto\b|ioniq|tesla|\bkia\b|\bev\b|wallbox|herby|vehicle/i],
-  ["lock", /lock|serratura|nuki/i],
+  ["lock", /lock|serratura|nuki|cancello|\bgate\b/i],
   ["alarm", /alarm|allarme|visonic|ajax/i],
-  ["thermo", /thermo|termost|clima|tado|netatmo|\bac\b|air ?con|condizionat/i],
+  ["thermo", /thermo|termost|clima|tado|netatmo|\bac\b|air ?con|condizionat|caldaia|pellet|boiler/i],
   ["fan", /\bfan\b|ventil/i],
   ["sprinkler", /sprinkler|irrig|bhyve|rachio|pasna/i],
-  ["bulb", /bulb|lamp|light|luce|\bled\b|hue|lampad|\bwiz/i],
+  ["bulb", /bulb|lamp|light|luce|luci|luminari|\bled\b|hue|lampad|\bwiz/i],
   ["plug", /plug|presa|socket|outlet|shelly|sonoff|tasmota|ciabatta|meross/i],
   ["router", /router|onhub|google ?wifi|nest ?wifi|fritz|unifi|mikrotik|access ?point|\bap\b|deco|repeater|extender|wifi ?point/i],
-  ["chip", /\besp|esphome|tuya|\biot\b|crowpanel|sensor|sensore|espressif/i],
+  ["chip", /\besp|esphome|tuya|\biot\b|crowpanel|sensor|sensore|espressif|smart ir|\bir\b|wlan/i],
 ];
 
 const STR = {
@@ -103,6 +103,7 @@ const STR = {
     netOff: "Internet non raggiungibile", nodeOff: "{n} non risponde", stale: "Dati fermi da {m} min",
     demo: "dati di esempio", live: "Live", ago: "{s} fa", now: "adesso", expand: "Espandi", fit: "Adatta",
     footer: "Luce Network {v} · dati da Home Assistant", more: "+{n} altri", unmeasured: "traffico non attribuito",
+    unknownLink: "non noto",
   },
   en: {
     map: "Map", flow: "Flow", internet: "Internet", clients: "clients",
@@ -122,6 +123,7 @@ const STR = {
     netOff: "Internet unreachable", nodeOff: "{n} is not responding", stale: "Data stuck for {m} min",
     demo: "sample data", live: "Live", ago: "{s} ago", now: "now", expand: "Expand", fit: "Fit",
     footer: "Luce Network {v} · data from Home Assistant", more: "+{n} more", unmeasured: "unattributed traffic",
+    unknownLink: "unknown",
   },
 };
 
@@ -132,7 +134,7 @@ const UNIT_BPS = {
   "kb/s": 125, "Mb/s": 125e3, "Gb/s": 125e6, "bps": 1 / 8, "Kbps": 125, "Mbps": 125e3,
 };
 const OFF_STATES = new Set(["off", "unavailable", "unknown", "not_home", "away", "disconnected", "offline", "false", ""]);
-const SOURCE_NAMES = { tplink_deco: "TP-Link Deco", google_wifi_foyer: "Google Wifi (Foyer)", google_wifi_insights: "Google WiFi Insights", demo: "dati di esempio" };
+const SOURCE_NAMES = { netalertx: "NetAlertX", tplink_deco: "TP-Link Deco", google_wifi_foyer: "Google Wifi (Foyer)", google_wifi_insights: "Google WiFi Insights", demo: "dati di esempio" };
 const TAU = Math.PI * 2;
 const ISO_X = Math.cos(Math.PI / 6);
 const ISO_Y = 0.5;
@@ -148,6 +150,8 @@ const parseBand = (v) => { const s = String(v || "").toLowerCase(); if (/6\s*g|6
 const PATHS = {};
 const iconPath = (k) => PATHS[k] || (PATHS[k] = new Path2D(ICONS[k] || ICONS.device));
 const SVG_ICON = (k) => `<svg viewBox="0 0 24 24"><path d="${ICONS[k] || ICONS.device}"/></svg>`;
+const TYPE_KIND = { tv: "tv", camera: "camera", tablet: "tablet", phone: "phone", "smart speaker": "speaker", iot: "chip", laptop: "laptop", pc: "desktop", desktop: "desktop",
+  printer: "printer", nas: "nas", server: "nas", router: "router", gateway: "router", "game console": "console", "smart tv": "tv", "smart switch": "plug", "smart light": "bulb" };
 function guessKind(text) { for (const [k, re] of KIND_RULES) if (re.test(text)) return k; return "device"; }
 const intensity = (bps) => (bps <= 200 ? 0 : clamp(Math.log10(bps / 200) / Math.log10(5e7 / 200), 0, 1));
 /* shade a #rrggbb colour: f<1 darker, f>1 lighter */
@@ -250,7 +254,7 @@ class LuceNetworkCard extends HTMLElement {
     for (const k of ["nodes", "devices"]) if (config[k] != null && !Array.isArray(config[k])) throw new Error(`${TAG}: "${k}" must be a list`);
     this._config = config;
     this._sig = null;
-    this._lastBuild = 0;
+    this._lastBuild = -1e9;
     if (this._root) this._applyStatic();
   }
   getCardSize() { return 10; }
@@ -567,6 +571,7 @@ class LuceNetworkCard extends HTMLElement {
 
     /* Google Wifi / Nest Wifi clients (Foyer trackers, Google WiFi Insights devices) */
     if (c.google !== false) this._google(items, byId, add, gateway, trackers, showOff);
+    this._netalertx(items, byId, add, gateway, showOff);
 
     (c.devices || []).forEach((x) => fromCfg(x, "device"));
 
@@ -607,9 +612,58 @@ class LuceNetworkCard extends HTMLElement {
     return { items, byId, internet, gateway };
   }
 
+  _anchor(items, gateway) {
+    return items.find((n) => n.google) || items.find((n) => n.type !== "device" && /google|nest ?wifi|onhub/i.test(`${n.name} ${n.model || ""}`)) || gateway;
+  }
+
+  /* NetAlertX device list: a sensor whose `devices` attribute is a list of {name, mac, ip, vendor, type, online, parent} */
+  _netalertx(items, byId, add, gateway, showOff) {
+    const c = this._config;
+    if (c.netalertx === false) return;
+    const cfg = typeof c.netalertx === "string" ? { entity: c.netalertx } : c.netalertx || {};
+    const st = cfg.entity ? this._state(cfg.entity) : Object.values(this._hass.states).find((s) => s.entity_id.startsWith("sensor.") && Array.isArray(s.attributes.devices) && s.attributes.devices.length && s.attributes.devices[0] && s.attributes.devices[0].mac !== undefined && s.attributes.devices[0].name !== undefined);
+    if (!st || !Array.isArray(st.attributes.devices)) return;
+    const anchor = (cfg.parent && (byId.get(cfg.parent) || items.find((n) => n.key === cfg.parent || n.entity === cfg.parent || n.name === cfg.parent))) || this._anchor(items, gateway);
+    const seenMac = new Set(items.filter((n) => n.mac).map((n) => normMac(n.mac)));
+    const seenIp = new Set(items.filter((n) => n.ip).map((n) => String(n.ip)));
+    const byMac = new Map(items.filter((n) => n.mac).map((n) => [normMac(n.mac), n]));
+    const apRe = cfg.points ? new RegExp(cfg.points, "i") : /wifi ?point|punto ?mesh|mesh ?point|nest ?wifi|google ?wifi|onhub|access ?point|repeater|extender|\brouter\b/i;
+    const devs = st.attributes.devices.filter((d) => d && d.mac);
+    const clean = (v) => (v && !/^\(unknown/i.test(v) ? v : "");
+    /* Wifi points first, so devices can reference them */
+    for (const d of devs) {
+      if (!apRe.test(d.name || "")) continue;
+      const mac = normMac(d.mac);
+      if (seenMac.has(mac)) continue;
+      seenMac.add(mac);
+      if (d.ip) seenIp.add(String(d.ip));
+      if (/onhub|\brouter\b/i.test(d.name) || /\.1$/.test(d.ip || "")) {
+        anchor.lanIp = anchor.lanIp || d.ip; anchor.maker = anchor.maker || clean(d.vendor); byMac.set(mac, anchor);
+        continue;
+      }
+      const n = add({ id: `mac:${mac}`, type: "node", kind: "mesh", source: "netalertx", name: d.name, ip: d.ip, mac: d.mac, maker: clean(d.vendor),
+        parent: anchor.id, link: "wifi", online: d.online !== false, room: d.location || null, model: "Wifi point" });
+      byMac.set(mac, n);
+    }
+    for (const d of devs) {
+      if (apRe.test(d.name || "")) continue;
+      const mac = normMac(d.mac);
+      if (seenMac.has(mac) || (d.ip && seenIp.has(String(d.ip)))) continue;
+      if (d.online === false && !showOff) continue;
+      seenMac.add(mac);
+      const p = d.parent && byMac.get(normMac(d.parent));
+      let kind = guessKind(d.name || "");
+      if (kind === "device") kind = TYPE_KIND[String(d.type || "").toLowerCase()] || guessKind(`${d.vendor || ""}`);
+      add({
+        id: `mac:${mac}`, type: "device", source: "netalertx", name: d.name || d.ip || d.mac, mac: d.mac, ip: d.ip, maker: clean(d.vendor),
+        model: d.type || "", kind, online: d.online !== false, parent: (p || anchor).id, link: d.ssid ? "wifi" : "wifi", linkUnknown: !d.ssid, room: d.location || null,
+      });
+    }
+  }
+
   _google(items, byId, add, gateway, trackers, showOff) {
     const c = this._config, h = this._hass;
-    const anchor = items.find((n) => n.google) || items.find((n) => n.type !== "device" && /google|nest ?wifi|onhub/i.test(`${n.name} ${n.model || ""}`)) || gateway;
+    const anchor = this._anchor(items, gateway);
     const aps = new Map();
     const apNode = (key, name, ip, room) => {
       if (!key) return anchor;
@@ -676,7 +730,7 @@ class LuceNetworkCard extends HTMLElement {
   }
 
   _finish(items, byId, internet, gateway) {
-    const cap = this._config.max_devices || (this._expanded ? 40 : 22);
+    const cap = this._config.max_devices || (this._expanded ? 60 : 32);
     const sum = (n) => {
       let d = 0, u = 0, known = false;
       for (const ch of n.children) { sum(ch); if (ch.down != null || ch.up != null) known = true; d += ch.down || 0; u += ch.up || 0; }
@@ -688,6 +742,7 @@ class LuceNetworkCard extends HTMLElement {
     for (const n of items.slice()) {
       if (n.type === "device" || n.type === "cluster" || n.type === "internet") continue;
       const devs = n.children.filter((x) => x.type === "device");
+      const known = this._countBelow(n);
       let hidden = 0, hd = 0, hu = 0;
       if (devs.length > cap) {
         devs.sort((a, b) => ((b.down || 0) + (b.up || 0)) - ((a.down || 0) + (a.up || 0)));
@@ -696,7 +751,6 @@ class LuceNetworkCard extends HTMLElement {
           items.splice(items.indexOf(x), 1); byId.delete(x.id); n.children.splice(n.children.indexOf(x), 1);
         }
       }
-      const known = this._countBelow(n);
       const extra = n.count != null ? Math.max(0, Math.round(n.count) - known) : 0;
       const total = hidden + extra;
       let rd = hidden ? hd : null, ru = hidden ? hu : null;
@@ -963,7 +1017,7 @@ class LuceNetworkCard extends HTMLElement {
     /* wifi arcs above */
     for (const e of edges) if (e.wifi) {
       ctx.globalAlpha = e.al * (e.n.online === false ? 0.4 : 1);
-      ctx.strokeStyle = e.backhaul ? "rgba(179,155,255,0.5)" : "rgba(220,232,250,0.2)";
+      ctx.strokeStyle = e.backhaul ? "rgba(179,155,255,0.5)" : e.n.linkUnknown ? "rgba(220,232,250,0.1)" : "rgba(220,232,250,0.2)";
       ctx.lineWidth = Math.max(1, (e.backhaul ? 2.2 : 1.3) * S); ctx.setLineDash(e.backhaul ? [] : [3, 4]);
       ctx.beginPath();
       for (let i = 0; i <= 24; i++) { const [x, y] = this._at(e, i / 24); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
@@ -1333,11 +1387,15 @@ class LuceNetworkCard extends HTMLElement {
     const name = n.type === "internet" ? [n.name, n.label].filter(Boolean).join(" · ") : n.name;
     const lines = [{ t: name, f: "name" }];
     if (n.down != null || n.up != null) lines.push({ t: [`↓ ${this._compact(d.d)}`, `↑ ${this._compact(d.u)}`], f: "rate" });
-    else if (n.type === "node" || n.type === "gateway") lines.push({ t: `${this._countBelow(n) + n.children.filter((c) => c.type === "cluster").reduce((s, c) => s + (c.count || 0), 0)} ${this._t("clients")}`, f: "sub" });
+    else if (n.type === "node" || n.type === "gateway") {
+      const k = this._countBelow(n) + n.children.filter((c) => c.type === "cluster").reduce((s, c) => s + (c.count || 0), 0);
+      if (k > 0) lines.push({ t: `${k} ${this._t("clients")}`, f: "sub" });
+    }
     if (n.type === "device" || (n.type === "node" && n.link === "wifi")) {
       const p = this._graph.byId.get(n.parent);
       const parts = [];
-      if (n.link === "wifi") parts.push(n.band ? `${n.band} GHz` : this._t("wifi"));
+      if (n.linkUnknown) { if (n.maker) parts.push(n.maker.replace(/[,.]? *(inc|ltd|co|corporate|llc|gmbh|technology|technologies|electronics)\b.*$/i, "").trim()); }
+      else if (n.link === "wifi") parts.push(n.band ? `${n.band} GHz` : this._t("wifi"));
       else parts.push(this._t("wired"));
       if (p && p.type === "node") parts.push(p.room || p.name);
       if (n.signal != null) parts.push(`${n.signal} dBm`);
@@ -1544,7 +1602,7 @@ class LuceNetworkCard extends HTMLElement {
     if (b < 1e9) return [(b / 1e6).toFixed(b < 1e8 ? 1 : 0), "Mb/s"];
     return [(b / 1e9).toFixed(2), "Gb/s"];
   }
-  _linkText(n) { return n.link === "wifi" ? `${this._t("wifi")}${n.band ? ` ${n.band} GHz` : ""}` : this._t("wired"); }
+  _linkText(n) { if (n.linkUnknown) return `${this._t("link")} ${this._t("unknownLink")}`; return n.link === "wifi" ? `${this._t("wifi")}${n.band ? ` ${n.band} GHz` : ""}` : this._t("wired"); }
 
   _updateHeader() {
     const g = this._graph;
@@ -1644,7 +1702,7 @@ ${this._rates(i.d, i.u, this._t("attributed", { p: pd.toFixed(0) }), this._t("at
     const hasRates = n.down != null || n.up != null;
     const src = SOURCE_NAMES[n.source] || n.source;
     const note = !hasRates ? this._t("noData") : src ? this._t("source", { s: src }) : "";
-    const tag = n.type === "cluster" ? "" : n.online === false ? this._t("offline") : n.link === "wifi" ? this._t("wifi") : this._t("wired");
+    const tag = n.type === "cluster" || n.linkUnknown ? (n.online === false ? this._t("offline") : "") : n.online === false ? this._t("offline") : n.link === "wifi" ? this._t("wifi") : this._t("wired");
     return `<div class="cap">${esc(this._t("readout"))}${tag ? `<span class="tag">${esc(tag)}</span>` : ""}</div>
 <div class="hd"><div class="ic">${SVG_ICON(n.kind)}</div><div><div class="t">${esc(n.name)}</div><div class="s">${esc(sub)}</div></div></div>
 ${hasRates ? this._rates(d.d, d.u, this._t("ofDown", { p: pd.toFixed(0) }), this._t("ofUp", { p: pu.toFixed(0) }), pd, pu) : ""}

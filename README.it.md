@@ -48,7 +48,7 @@ Mappa animata e in tempo reale del traffico della tua rete, costruita solo con i
 
 **Installazione:** copia `luce-network-card.js` in `/config/www/` e aggiungi la risorsa `/local/luce-network-card.js?v=2.0.0` di tipo *Modulo JavaScript*.
 
-Trova da sola: Deco TP-Link, client di Google Wifi / Nest Wifi delle integrazioni [Google Wifi Foyer](https://github.com/bkflatekvaal/ha-google-wifi-foyer) e [Google WiFi Insights](https://github.com/spkon/ha_google_wifi) (con Insights anche traffico e segnale per dispositivo), e i sensori di velocità e segnale presenti sullo stesso dispositivo HA. Con `count` un nodo mostra i dispositivi che HA conosce solo come numero (ad esempio da NetAlertX). Con `demo: true` vedi dati di esempio.
+Trova da sola: Deco TP-Link, client di Google Wifi / Nest Wifi delle integrazioni [Google Wifi Foyer](https://github.com/bkflatekvaal/ha-google-wifi-foyer) e [Google WiFi Insights](https://github.com/spkon/ha_google_wifi) (con Insights anche traffico e segnale per dispositivo), e i sensori di velocità e segnale presenti sullo stesso dispositivo HA. Legge anche l'elenco dei dispositivi di **NetAlertX** tramite un sensore `command_line` (pronto da copiare nel [README inglese](README.md#netalertx-sensor)): ogni dispositivo compare col suo nome sotto il Google Wifi e i punti Wifi diventano nodi. Con `count` un nodo mostra i dispositivi che HA conosce solo come numero (ad esempio da NetAlertX). Con `demo: true` vedi dati di esempio.
 
 ```yaml
 type: custom:luce-network-card

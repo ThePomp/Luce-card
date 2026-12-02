@@ -106,7 +106,34 @@ Copy `luce-network-card.js` to `/config/www/`, add the dashboard resource `/loca
 | Any integration | For every device the card also looks at sensors on the same HA device: data-rate sensors become ↓/↑ (by name: down/rx/received vs up/tx/sent), a `signal_strength` sensor becomes the signal. Maker, model and room come from the device registry. |
 | `wan` | Data-rate sensors for the Internet line |
 | `nodes`, `devices` | Promote an entity to a node (for example a second router behind the gateway) or add any entity as a device |
+| [NetAlertX](https://github.com/netalertx/NetAlertX) (automatic) | A sensor whose `devices` attribute lists `{name, mac, ip, vendor, type, online, parent}` (see below). Every device NetAlertX knows appears by name under the Google/primary node; Wifi points (OnHub, Nest/Google Wifi points) become nodes. NetAlertX does not know the link type, so the label shows the maker instead. |
 | `count` on a node | A sensor with the number of devices behind it (for example `sensor.netalertx_online`). Devices Home Assistant does not list are drawn as a stack of boxes ("+N more") |
+
+#### NetAlertX sensor
+
+Add to `configuration.yaml` (NetAlertX app on the same host, password off; otherwise change the URL), then reload *Command line entities*:
+
+```yaml
+command_line:
+  - sensor:
+      name: NetAlertX dispositivi
+      unique_id: luce_netalertx_devices
+      icon: mdi:lan
+      scan_interval: 60
+      command_timeout: 25
+      command: >-
+        python3 -c 'import json,urllib.request as u;
+        d=json.load(u.urlopen("http://127.0.0.1:20211/php/server/query_json.php?file=table_devices.json",timeout=15)).get("data",[]);
+        k=dict(name="devName",mac="devMac",ip="devLastIP",vendor="devVendor",type="devType",parent="devParentMAC",port="devParentPort",ssid="devSSID",location="devLocation",group="devGroup");
+        o=[dict({a:(x.get(b) or "") for a,b in k.items()},online=str(x.get("devPresentLastScan"))=="1") for x in d if str(x.get("devIsArchived"))!="1" and x.get("devSourcePlugin")!="INTRNT"];
+        print(json.dumps(dict(online=sum(1 for x in o if x["online"]),total=len(o),devices=o)))'
+      value_template: "{{ value_json.online }}"
+      json_attributes:
+        - total
+        - devices
+```
+
+The card finds it on its own; set `netalertx: sensor.xyz` (or `{entity, parent, points}`) to choose it, or `netalertx: false` to ignore it.
 
 Google clients attach to the node marked `google: true` (or the node whose name says Google / Nest / OnHub). The Wifi point whose IP ends in `.1` is treated as that node; set `google_primary: <point or room name>` if yours differs.
 
@@ -148,9 +175,10 @@ devices:
 | `auto` | `false` disables Deco auto-discovery |
 | `google` | `false` disables Google Wifi auto-discovery |
 | `google_primary` | Name or room of the Google Wifi point that is the router |
+| `netalertx` | NetAlertX device-list sensor, or `{entity, parent, points}` (`points`: regex for Wifi-point names); `false` to ignore |
 | `google_platforms` | Registry platforms read as Google clients, default `[google_wifi_insights]` |
 | `show_offline` | Also draw clients that are not home |
-| `max_devices` | Devices per zone before the rest go into "+N more", default 22 (40 expanded) |
+| `max_devices` | Devices per zone before the rest go into "+N more", default 32 (60 expanded) |
 | `stale_after` | Minutes without updates before the "data stuck" alert, default 5 |
 | `demo` | Sample data, no entities needed |
 | `wan` | `down`, `up`, `online` (entity, on = up), `name`, `label` (e.g. 5G, FTTH) |
