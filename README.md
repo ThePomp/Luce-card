@@ -84,39 +84,40 @@ Heat, Unlock, Refresh, Open and Vent need two taps: the first arms the key for 3
 
 ![Luce Network Card preview](network-preview.webp)
 
-A live, animated map of your home network's traffic, built only from data Home Assistant already has. Inspired by [Arteria](https://github.com/IfSugar/arteria) for Asuswrt-Merlin, but it works with any router whose rates reach Home Assistant.
+A live, animated map of your home network's traffic, built only from data Home Assistant already has. Inspired by [Arteria](https://github.com/IfSugar/arteria) for Asuswrt-Merlin, but it works with any router whose data reaches Home Assistant.
 
-- **Map view:** isometric map of Internet → router → mesh nodes → devices. Cables are drawn as pipes, Wi‑Fi links as dashed arcs. Each moving packet is traffic: blue for download, orange for upload, violet on the backhaul between router and nodes. Packets grow and bunch up as throughput rises.
+- **Map view:** an isometric floor with the Internet, the router, every Wi‑Fi point and the devices, each drawn as a small 3D object (router with antennas, Wi‑Fi pucks, laptops, TVs, NAS, phones, bulbs, cameras...). Cables run on the floor, Wi‑Fi links are arcs. Each moving packet is traffic: blue for download, orange for upload, violet on the backhaul between router and nodes. Packets grow and bunch up as throughput rises.
+- **Callouts** with name, ↓/↑ rate, band, Wi‑Fi point and signal (dBm) when known.
 - **Flow view:** a Sankey "river" from the Internet through each node to every device, for download or upload.
-- Tap a device: everything else dims, the path is highlighted and the side panel shows rates, share of the Internet traffic, link, IP, MAC and a **Details** button (Home Assistant more-info).
-- "Busiest" list, Mb/s ↔ MB/s switch, expanded full-screen view with wheel/pinch zoom and pan, alerts for Internet down, a node offline or data that stopped updating. View and unit are remembered in the browser.
-- Single JavaScript file, no dependencies, Italian and English.
-
-Sample data: `type: custom:luce-network-card` with `demo: true`.
+- Tap a device or its label: everything else dims and the **live readout** shows rates, share of the Internet traffic, path, IP, MAC, maker, model, room, signal and a **Details** button. **Busiest right now** list, Mb/s ↔ MB/s, expanded full-screen view with wheel/pinch zoom, alerts for Internet down, a node offline or data that stopped updating.
+- Single JavaScript file, no dependencies, Italian and English. `demo: true` shows sample data.
 
 ### Install
 
-Copy `luce-network-card.js` to `/config/www/`, add the dashboard resource `/local/luce-network-card.js?v=1.0.0` of type *JavaScript module*, then reload the frontend. Bump `?v=` whenever you replace the file.
+Copy `luce-network-card.js` to `/config/www/`, add the dashboard resource `/local/luce-network-card.js?v=2.0.0` of type *JavaScript module*, then reload the frontend. Bump `?v=` whenever you replace the file.
 
 ### Where the data comes from
 
 | Source | What the card reads |
 | --- | --- |
-| [TP-Link Deco](https://github.com/amosyuen/ha-tplink-deco) (automatic) | Every Deco becomes a node (`device_type: deco`, the `master` is the router). Every client tracker becomes a device, with `down_kilobytes_per_s` / `up_kilobytes_per_s`, `connection_type` (wired, 2.4/5/6 GHz) and the Deco it is attached to. `sensor.<deco>_total_down/up` is used for the Internet. |
-| `wan` | Any data-rate sensors for the Internet line (UPnP/IGD, router integrations, SNMP, speed sensors...) |
-| `nodes` | Promote a device to a node (for example a second router behind the gateway), or add a node by hand |
-| `devices` | Add any entity as a device: presence from its state, optional rate sensors |
-| `count` on a node | A sensor with the number of devices behind it (for example `sensor.netalertx_online`). Devices without per-device data are drawn as a cloud of dots, and the node's traffic that no listed device explains flows into it |
+| [TP-Link Deco](https://github.com/amosyuen/ha-tplink-deco) (automatic) | Every Deco becomes a node (the `master` is the router). Every client tracker becomes a device with `down_kilobytes_per_s` / `up_kilobytes_per_s`, `connection_type` and its Deco. `sensor.<deco>_total_down/up` is used for the Internet. |
+| [Google Wifi Foyer](https://github.com/bkflatekvaal/ha-google-wifi-foyer) (automatic) | One tracker per Google Wifi / Nest Wifi client with `access_point_name`, `access_point_room`, `connection_type`, `wireless_band`, `manufacturer`. Each Wifi point becomes a node; clients sit under the point they use. No rates (Foyer has none). |
+| [Google WiFi Insights](https://github.com/spkon/ha_google_wifi) (automatic) | Devices of the `google_wifi_insights` integration: per-client traffic sensors, signal (dBm), band, connection type and associated point, read from the HA device registry. |
+| Any integration | For every device the card also looks at sensors on the same HA device: data-rate sensors become ↓/↑ (by name: down/rx/received vs up/tx/sent), a `signal_strength` sensor becomes the signal. Maker, model and room come from the device registry. |
+| `wan` | Data-rate sensors for the Internet line |
+| `nodes`, `devices` | Promote an entity to a node (for example a second router behind the gateway) or add any entity as a device |
+| `count` on a node | A sensor with the number of devices behind it (for example `sensor.netalertx_online`). Devices Home Assistant does not list are drawn as a stack of boxes ("+N more") |
 
-Rates can be a sensor id (the unit is read from `unit_of_measurement`: bit/s, kbit/s, Mbit/s, B/s, kB/s, MB/s, KiB/s...) or an object `{entity, attribute, unit}`.
+Google clients attach to the node marked `google: true` (or the node whose name says Google / Nest / OnHub). The Wifi point whose IP ends in `.1` is treated as that node; set `google_primary: <point or room name>` if yours differs.
 
 Nothing is invented: a device without rate data shows presence only, with no packets.
 
-### Example: 5G Deco gateway with a Google Wifi router behind it
+### Example: 5G Deco gateway with a Google Wifi mesh behind it
 
 ```yaml
 type: custom:luce-network-card
 title: Home network
+height: 600
 wan:
   down: sensor.study_deco_total_down
   up: sensor.study_deco_total_up
@@ -126,41 +127,41 @@ nodes:
   - entity: device_tracker.study_deco_google_studio   # a Deco client that is really a router
     id: googlewifi
     name: Google Wifi
+    google: true                                      # Google Wifi clients go under this node
     count: sensor.netalertx_online                    # devices behind it
 devices:
   - entity: media_player.lg_tv
     parent: googlewifi
     link: wifi
     band: 5
-  - entity: device_tracker.my_phone
-    parent: googlewifi
-    down: { entity: sensor.my_phone_rx, unit: kB/s }
-    up: sensor.my_phone_tx
 ```
 
 ### Options
 
 | Option | Description |
 | --- | --- |
-| `title` | Card title |
+| `title` | Map title |
 | `language` | `it` or `en`; defaults to the Home Assistant language |
-| `height` | Card height in px, default 440 |
+| `height` | Map height in px, default 560 |
 | `view` | Initial view: `map` (default) or `flow` |
 | `unit` | Initial unit: `bits` (Mb/s, default) or `bytes` (MB/s) |
 | `auto` | `false` disables Deco auto-discovery |
-| `show_offline` | Also draw Deco clients that are not home |
-| `max_devices` | Devices per zone before the rest go into "+N others", default 22 (40 expanded) |
+| `google` | `false` disables Google Wifi auto-discovery |
+| `google_primary` | Name or room of the Google Wifi point that is the router |
+| `google_platforms` | Registry platforms read as Google clients, default `[google_wifi_insights]` |
+| `show_offline` | Also draw clients that are not home |
+| `max_devices` | Devices per zone before the rest go into "+N more", default 22 (40 expanded) |
 | `stale_after` | Minutes without updates before the "data stuck" alert, default 5 |
 | `demo` | Sample data, no entities needed |
 | `wan` | `down`, `up`, `online` (entity, on = up), `name`, `label` (e.g. 5G, FTTH) |
-| `nodes[]` | `entity`, `id`, `name`, `parent`, `kind`, `model`, `link` (`wired`/`wifi`), `band`, `down`, `up`, `online`, `count` |
-| `devices[]` | `entity`, `id`, `name`, `parent` (node `id`, entity or name; default the router), `kind`, `link`, `band`, `down`, `up`, `online`, `ip`, `mac` |
+| `nodes[]` | `entity`, `id`, `name`, `parent`, `kind`, `model`, `room`, `link` (`wired`/`wifi`), `band`, `down`, `up`, `signal`, `online`, `count`, `google`, `lan_ip` |
+| `devices[]` | `entity`, `id`, `name`, `parent` (node `id`, entity or name; default the router), `kind`, `link`, `band`, `down`, `up`, `signal`, `online`, `ip`, `mac`, `room` |
 
-`kind` picks the icon and is guessed from the name when omitted: `phone`, `tablet`, `laptop`, `desktop`, `watch`, `tv`, `speaker`, `cast`, `console`, `camera`, `doorbell`, `bulb`, `plug`, `thermo`, `lock`, `alarm`, `fan`, `sprinkler`, `chip`, `hub`, `nas`, `printer`, `car`, `router`, `mesh`, `device`.
+Rates can be a sensor id (unit read from `unit_of_measurement`: bit/s, kbit/s, Mbit/s, B/s, kB/s, MB/s, KiB/s...) or `{entity, attribute, unit}`.
 
-Home Assistant integrations usually poll every 30–60 s: the card eases the animation between updates, so it is livelier than the data but never shows traffic that isn't there.
+`kind` picks the drawing and icon and is guessed from name, maker and model when omitted: `phone`, `tablet`, `laptop`, `desktop`, `watch`, `tv`, `speaker`, `cast`, `console`, `camera`, `doorbell`, `bulb`, `plug`, `thermo`, `lock`, `alarm`, `fan`, `sprinkler`, `chip`, `hub`, `nas`, `printer`, `car`, `router`, `mesh`, `device`.
 
-On a dashboard the wheel scrolls the page; use the expand button (or Ctrl + wheel) to zoom and pan.
+Integrations usually poll every 30–120 s: the card eases the animation between updates, so it moves smoothly but never shows traffic that isn't there. On a dashboard the wheel scrolls the page; use the expand button (or Ctrl + wheel) to zoom and pan.
 
 ## License
 

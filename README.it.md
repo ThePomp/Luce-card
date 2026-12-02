@@ -44,11 +44,11 @@ Scalda, Sblocca, Aggiorna, Apri e Socchiudi richiedono due tocchi: il primo arma
 
 ![Anteprima di Luce Network Card](network-preview.webp)
 
-Mappa animata e in tempo reale del traffico della tua rete, costruita solo con i dati che Home Assistant ha già. Ispirata ad [Arteria](https://github.com/IfSugar/arteria) per Asuswrt-Merlin. Vista **Mappa** isometrica (cavi come tubi, Wi‑Fi come archi, pacchetti blu in download, arancioni in upload, viola sul backhaul fra router e nodi) e vista **Flusso** (diagramma Sankey). Tocca un dispositivo per vederne percorso, velocità, quota, collegamento, IP e MAC. Elenco dei più attivi, Mb/s ↔ MB/s, vista espansa con zoom, avvisi se Internet o un nodo cadono.
+Mappa animata e in tempo reale del traffico della tua rete, costruita solo con i dati che Home Assistant ha già. Ispirata ad [Arteria](https://github.com/IfSugar/arteria) per Asuswrt-Merlin. Vista **Mappa** su un pavimento isometrico con oggetti 3D per ogni dispositivo, cavi a terra e archi Wi‑Fi: pacchetti blu in download, arancioni in upload, viola sul backhaul fra router e nodi. Etichette con velocità, banda, punto Wi‑Fi e segnale. Vista **Flusso** (Sankey), lettura live del dispositivo selezionato, elenco dei più attivi, vista espansa con zoom, avvisi.
 
-**Installazione:** copia `luce-network-card.js` in `/config/www/` e aggiungi la risorsa `/local/luce-network-card.js?v=1.0.0` di tipo *Modulo JavaScript*.
+**Installazione:** copia `luce-network-card.js` in `/config/www/` e aggiungi la risorsa `/local/luce-network-card.js?v=2.0.0` di tipo *Modulo JavaScript*.
 
-I Deco TP-Link vengono trovati da soli. Con `count` un nodo mostra come nuvola di punti i dispositivi di cui HA conosce solo il numero (ad esempio da NetAlertX). Con `demo: true` vedi dati di esempio.
+Trova da sola: Deco TP-Link, client di Google Wifi / Nest Wifi delle integrazioni [Google Wifi Foyer](https://github.com/bkflatekvaal/ha-google-wifi-foyer) e [Google WiFi Insights](https://github.com/spkon/ha_google_wifi) (con Insights anche traffico e segnale per dispositivo), e i sensori di velocità e segnale presenti sullo stesso dispositivo HA. Con `count` un nodo mostra i dispositivi che HA conosce solo come numero (ad esempio da NetAlertX). Con `demo: true` vedi dati di esempio.
 
 ```yaml
 type: custom:luce-network-card
@@ -62,10 +62,8 @@ nodes:
   - entity: device_tracker.study_deco_google_studio
     id: googlewifi
     name: Google Wifi
+    google: true
     count: sensor.netalertx_online
-devices:
-  - entity: media_player.tv_salotto
-    parent: googlewifi
 ```
 
 Tutte le opzioni sono nel [README inglese](README.md#luce-network-card).
