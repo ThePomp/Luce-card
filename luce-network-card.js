@@ -55,9 +55,11 @@ const KIND_FAMILY = {
   bulb: "smart", plug: "smart", thermo: "smart", lock: "smart", alarm: "smart", fan: "smart",
   sprinkler: "smart", chip: "smart", hub: "smart", camera: "smart", doorbell: "smart",
   router: "infra", mesh: "infra", nas: "infra", printer: "infra",
-  car: "car", device: "other", cluster: "other", web: "infra",
+  car: "car", device: "other", cluster: "other", web: "infra", button: "smart", coordinator: "infra",
 };
 const KIND_RULES = [
+  ["button", /pulsante|\bbutton|telecomando|\bremote\b|comando|wireless switch|scene switch/i],
+  ["chip", /sensore|\bsensor\b|temperatur|umidit|humidity|allagament|\bleak\b|vibrazion|vibration|contatto|contact sensor|\bpir\b|motion|movimento|presence|presenza/i],
   ["console", /playstation|\bps[345]\b|xbox|nintendo|steam ?deck|game ?console/i],
   ["cast", /chromecast|google ?tv|google ?cast|streaming|decoder|\bsky\b|humax/i],
   ["tv", /\btv\b|televis|oled|qled|bravia|webos|tizen|fire ?tv|apple ?tv|shield|\[tv\]|television/i],
@@ -68,10 +70,11 @@ const KIND_RULES = [
   ["laptop", /laptop|macbook|notebook|thinkpad|portatile|surface|chromebook/i],
   ["desktop", /desktop|\bpc\b|imac|workstation|mac ?mini|mac ?studio|gaming|computer/i],
   ["doorbell", /doorbell|campanello/i],
+  ["plug", /plug|presa|socket|outlet|shelly|sonoff|tasmota|ciabatta|meross/i],
   ["camera", /\bcam\b|camera|cctv|\bipc\b|reolink|onvif|telecam|tapo ?c/i],
   ["printer", /print|stampante|epson|brother|canon|laserjet|officejet/i],
   ["nas", /\bnas\b|synology|qnap|ugreen|server|\bnuc\b|raspberry|\bpi\b|proxmox|unraid|storage/i],
-  ["hub", /home ?assistant|hassio|zigbee|z-?wave|bridge|\bhub\b|coordinator|homey/i],
+  ["hub", /home ?assistant|hassio|bridge|\bhub\b|coordinator|homey/i],
   ["car", /\bcar\b|\bauto\b|ioniq|tesla|\bkia\b|\bev\b|wallbox|herby|vehicle/i],
   ["lock", /lock|serratura|nuki|cancello|\bgate\b/i],
   ["alarm", /alarm|allarme|visonic|ajax/i],
@@ -79,7 +82,6 @@ const KIND_RULES = [
   ["fan", /\bfan\b|ventil/i],
   ["sprinkler", /sprinkler|irrig|bhyve|rachio|pasna/i],
   ["bulb", /bulb|lamp|light|luce|luci|luminari|\bled\b|hue|lampad|\bwiz/i],
-  ["plug", /plug|presa|socket|outlet|shelly|sonoff|tasmota|ciabatta|meross/i],
   ["router", /router|onhub|google ?wifi|nest ?wifi|fritz|unifi|mikrotik|access ?point|\bap\b|deco|repeater|extender|wifi ?point/i],
   ["chip", /\besp|esphome|tuya|\biot\b|crowpanel|sensor|sensore|espressif|smart ir|\bir\b|wlan/i],
 ];
@@ -149,6 +151,7 @@ const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h
 const parseBand = (v) => { const s = String(v || "").toLowerCase(); if (/6\s*g|6000|\b6\b/.test(s)) return "6"; if (/5\s*g|5000|\b5\b/.test(s)) return "5"; if (/2\.?4|2400/.test(s)) return "2.4"; return null; };
 const PATHS = {};
 const iconPath = (k) => PATHS[k] || (PATHS[k] = new Path2D(ICONS[k] || ICONS.device));
+ICONS.button = ICONS.button || ICONS.chip;
 const SVG_ICON = (k) => `<svg viewBox="0 0 24 24"><path d="${ICONS[k] || ICONS.device}"/></svg>`;
 const TYPE_KIND = { tv: "tv", camera: "camera", tablet: "tablet", phone: "phone", "smart speaker": "speaker", iot: "chip", laptop: "laptop", pc: "desktop", desktop: "desktop",
   printer: "printer", nas: "nas", server: "nas", router: "router", gateway: "router", "game console": "console", "smart tv": "tv", "smart switch": "plug", "smart light": "bulb" };
@@ -181,6 +184,9 @@ ha-card{display:block;overflow:hidden;background:var(--bg);color:var(--tx);borde
 .live i{width:8px;height:8px;border-radius:50%;background:${COL.ok};box-shadow:0 0 6px ${COL.ok}}
 .live.st i{background:${COL.warn};box-shadow:0 0 6px ${COL.warn}}
 .live.dm i{background:#7c8793;box-shadow:none}
+button.live{color:var(--tx);cursor:pointer}
+button.live:disabled{opacity:.55;cursor:default}
+[hidden]{display:none!important}
 .ib{width:36px;height:36px;border-radius:50%;border:1px solid var(--pb);background:#2a3139;color:var(--tx);cursor:pointer;display:flex;align-items:center;justify-content:center;flex:none}
 .ib svg{width:18px;height:18px;fill:currentColor}
 .main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px;align-items:start}
@@ -202,7 +208,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
 .zm{position:absolute;right:14px;bottom:12px;display:flex;border:1px solid var(--pb);border-radius:999px;background:#2a3139;overflow:hidden}
 .zm button{font:600 13px Inter,Roboto,sans-serif;color:var(--tx);background:none;border:0;padding:7px 12px;cursor:pointer;border-left:1px solid var(--pb)}
 .zm button:first-child{border-left:0}
-.al{position:absolute;left:50%;top:12px;transform:translateX(-50%);display:flex;flex-direction:column;gap:5px;align-items:center;pointer-events:none}
+.al{position:absolute;left:50%;bottom:50px;transform:translateX(-50%);display:flex;flex-direction:column;gap:5px;align-items:center;pointer-events:none}
 .al div{font-size:12px;font-weight:600;padding:5px 10px;border-radius:8px;background:rgba(110,30,30,.9);border:1px solid #a33;color:#ffe0dc}
 .al div.w{background:rgba(90,70,10,.9);border-color:#8a6d12;color:#ffeeb0}
 .side{display:flex;flex-direction:column;gap:12px;min-width:0}
@@ -257,6 +263,7 @@ class LuceNetworkCard extends HTMLElement {
     this._lastBuild = -1e9;
     if (this._root) this._applyStatic();
   }
+  get _z() { return !!(this._config && this._config.network === "zigbee"); }
   getCardSize() { return 10; }
   getGridOptions() { return { columns: "full", rows: "auto", min_rows: 6 }; }
 
@@ -280,7 +287,7 @@ class LuceNetworkCard extends HTMLElement {
   /* ---------------------------------------------------------------- setup */
   _init() {
     this._root = this.attachShadow({ mode: "open" });
-    this._prefKey = `${TAG}:${this._config.title || ""}`;
+    this._prefKey = `${TAG}:${this._z ? "zigbee:" : ""}${this._config.title || ""}`;
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem(this._prefKey) || "{}"); } catch (e) { /* ignore */ }
     this._view = saved.view || this._config.view || "map";
@@ -299,7 +306,8 @@ class LuceNetworkCard extends HTMLElement {
     <div class="cl"></div>
     <div class="seg sd"><button data-d="down">↓</button><button data-d="up">↑</button></div>
     <div class="seg su"><button data-u="bits">Mb/s</button><button data-u="bytes">MB/s</button></div>
-    <div class="live"><i></i><span></span></div>
+    <button class="live zb" hidden></button>
+    <div class="live lv"><i></i><span></span></div>
     <button class="ib ex"></button>
   </div>
   <div class="main">
@@ -317,7 +325,7 @@ class LuceNetworkCard extends HTMLElement {
     const $ = (s) => this._root.querySelector(s);
     this._el = {
       wrap: $(".wrap"), main: $(".main"), canvas: $("canvas"), stage: $(".stage"), ro: $(".ro"), bz: $(".bz"),
-      al: $(".al"), wd: $(".wd"), wu: $(".wu"), cl: $(".cl"), live: $(".live"), sd: $(".sd"), tl: $(".tl"), lg: $(".lg"),
+      al: $(".al"), wd: $(".wd"), wu: $(".wu"), cl: $(".cl"), live: $(".lv"), tot: $(".tot"), zb: $(".zb"), sd: $(".sd"), tl: $(".tl"), lg: $(".lg"),
       hint: $(".hint"), zl: $('[data-z="1"]'), fl: $(".fl"), fr: $(".fr"),
     };
     this._ctx = this._el.canvas.getContext("2d");
@@ -325,6 +333,7 @@ class LuceNetworkCard extends HTMLElement {
     this._root.querySelectorAll(".sd button").forEach((b) => b.addEventListener("click", () => { this._dir = b.dataset.d; this._save(); this._sync(); }));
     this._root.querySelectorAll(".su button").forEach((b) => b.addEventListener("click", () => { this._unit = b.dataset.u; this._save(); this._sync(); this._panelDirty = true; this._updateHeader(); }));
     $(".ex").addEventListener("click", () => this._toggleExpand());
+    this._el.zb.addEventListener("click", () => this._zScan());
     this._root.querySelectorAll(".zm button").forEach((b) => b.addEventListener("click", () => this._zoomBtn(b.dataset.z)));
     this._el.ro.addEventListener("click", (e) => this._panelClick(e));
     this._el.bz.addEventListener("click", (e) => this._panelClick(e));
@@ -343,10 +352,14 @@ class LuceNetworkCard extends HTMLElement {
     this._el.wrap.style.setProperty("--lnc-h", `${c.height || 560}px`);
     this._root.querySelector('[data-v="map"]').textContent = this._t("map");
     this._root.querySelector('[data-v="flow"]').textContent = this._t("flow");
-    this._root.querySelector(".mtitle").textContent = c.title || this._t("liveMap");
-    this._root.querySelector(".mdesc").textContent = this._t("mapDesc");
-    this._el.lg.innerHTML = [["down", "lgDown"], ["up", "lgUp"], ["back", "lgBack"]].map(([k, s]) => `<span><i style="background:${COL[k]}"></i>${esc(this._t(s))}</span>`).join("");
-    this._el.hint.querySelector("span").textContent = this._t("hint");
+    this._root.querySelector(".mtitle").textContent = c.title || this._t(this._z ? "zTitle" : "liveMap");
+    this._root.querySelector(".mdesc").textContent = this._t(this._z ? "zDesc" : "mapDesc");
+    const lg = this._z ? [[ZCOL.good, "lgGood"], [ZCOL.fair, "lgFair"], [ZCOL.weak, "lgWeak"], [ZCOL.msg, "lgMsg"]] : [[COL.down, "lgDown"], [COL.up, "lgUp"], [COL.back, "lgBack"]];
+    this._el.lg.innerHTML = lg.map(([k, s]) => `<span><i style="background:${k}"></i>${esc(this._t(s))}</span>`).join("");
+    this._el.hint.querySelector("span").textContent = this._t(this._z ? "zHint" : "hint");
+    this._root.querySelector('[data-v="flow"]').hidden = this._z;
+    this._el.zb.hidden = !this._z;
+    this._root.querySelector(".su").hidden = this._z;
     this._root.querySelector(".ex").innerHTML = SVG_ICON(this._expanded ? "collapse" : "expand");
     this._root.querySelector(".ex").title = this._t("expand");
     this._sync();
@@ -354,6 +367,7 @@ class LuceNetworkCard extends HTMLElement {
 
   _sync() {
     if (!this._root) return;
+    if (this._z) this._view = "map";
     this._root.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.v === this._view));
     this._root.querySelectorAll(".sd button").forEach((b) => b.classList.toggle("on", b.dataset.d === this._dir));
     this._root.querySelectorAll(".su button").forEach((b) => b.classList.toggle("on", b.dataset.u === this._unit));
@@ -478,8 +492,9 @@ class LuceNetworkCard extends HTMLElement {
 
   _rebuild() {
     if (!this._root) return;
-    const g = this._config.demo ? this._demoGraph() : this._liveGraph();
+    const g = this._z ? (this._config.demo ? this._zDemo() : this._zigbeeGraph()) : this._config.demo ? this._demoGraph() : this._liveGraph();
     if (!g) return;
+    if (this._z) this._zTrack(g);
     const old = this._graph;
     this._graph = g;
     const sig = g.items.map((n) => `${n.id}>${n.parent}>${n.type === "cluster" ? n.count : ""}`).join("|") + (this._expanded ? "x" : "");
@@ -1083,8 +1098,14 @@ class LuceNetworkCard extends HTMLElement {
     /* wifi arcs above */
     for (const e of edges) if (e.wifi) {
       ctx.globalAlpha = e.al * (e.n.online === false ? 0.4 : 1);
-      ctx.strokeStyle = e.backhaul ? "rgba(179,155,255,0.5)" : e.n.linkUnknown ? "rgba(220,232,250,0.1)" : "rgba(220,232,250,0.2)";
-      ctx.lineWidth = Math.max(1, (e.backhaul ? 2.2 : 1.3) * S); ctx.setLineDash(e.backhaul ? [] : [3, 4]);
+      if (this._z) {
+        const zc = ZCOL[lqiClass(e.n.lqi)];
+        ctx.strokeStyle = `${zc}${e.n.lqi == null ? "55" : "aa"}`;
+        ctx.lineWidth = Math.max(1.2, (e.n.type === "node" ? 2.4 : 1.6) * S); ctx.setLineDash(e.n.lqi == null ? [3, 4] : []);
+      } else {
+        ctx.strokeStyle = e.backhaul ? "rgba(179,155,255,0.5)" : e.n.linkUnknown ? "rgba(220,232,250,0.1)" : "rgba(220,232,250,0.2)";
+        ctx.lineWidth = Math.max(1, (e.backhaul ? 2.2 : 1.3) * S); ctx.setLineDash(e.backhaul ? [] : [3, 4]);
+      }
       ctx.beginPath();
       for (let i = 0; i <= 24; i++) { const [x, y] = this._at(e, i / 24); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
       ctx.stroke(); ctx.setLineDash([]);
@@ -1162,6 +1183,7 @@ class LuceNetworkCard extends HTMLElement {
   _packets(ctx, edges, dt, S) {
     const g = this._graph;
     let budget = 1600;
+    if (this._z) this._zEnqueue(edges);
     ctx.globalCompositeOperation = "lighter";
     ctx.lineCap = "round";
     for (const e of edges) {
@@ -1169,7 +1191,7 @@ class LuceNetworkCard extends HTMLElement {
       let st = this._edges.get(id);
       if (!st) { st = { acc: Math.random(), pk: [] }; this._edges.set(id, st); }
       const d = this._disp.get(e.n.type === "gateway" ? "internet" : id) || { d: 0, u: 0 };
-      for (const [dir, v] of [[1, d.d], [-1, d.u]]) {
+      for (const [dir, v] of this._z ? [] : [[1, d.d], [-1, d.u]]) {
         const i = intensity(v);
         if (i <= 0 || e.n.online === false) continue;
         st.acc += dt * lerp(0.35, 7, i * i) * clamp(e.len / 200, 0.5, 1.6);
@@ -1188,7 +1210,7 @@ class LuceNetworkCard extends HTMLElement {
         const a = this._at(e, u), b = this._at(e, clamp(u + 0.012 * p.dir, 0, 1));
         let dx = b[0] - a[0], dy = b[1] - a[1]; const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
         const r = p.sz * Math.max(0.6, S);
-        const col = e.backhaul ? COL.back : p.dir > 0 ? COL.down : COL.up;
+        const col = p.col || (e.backhaul ? COL.back : p.dir > 0 ? COL.down : COL.up);
         ctx.strokeStyle = col;
         ctx.globalCompositeOperation = "lighter";
         ctx.globalAlpha = e.al * 0.12; ctx.lineWidth = r * 3;
@@ -1211,8 +1233,8 @@ class LuceNetworkCard extends HTMLElement {
     return n.kind;
   }
   _anchorZ(n) {
-    return { internet: 62, puck: 34, router: 34, tv: 30, laptop: 18, desktop: 24, nas: 24, phone: 15, tablet: 18, speaker: 17, bulb: 22, plug: 12, camera: 22, doorbell: 14,
-      lock: 13, alarm: 12, thermo: 16, fan: 24, sprinkler: 8, console: 8, car: 20, hub: 7, chip: 7, cast: 5, watch: 6, printer: 12, cluster: 16, device: 11 }[this._visual(n)] || 12;
+    return { internet: 62, coordinator: 16, puck: 34, router: 34, tv: 30, laptop: 18, desktop: 24, nas: 24, phone: 15, tablet: 18, speaker: 17, bulb: 22, plug: 12, camera: 22, doorbell: 14,
+      lock: 13, alarm: 12, thermo: 16, button: 5, fan: 24, sprinkler: 8, console: 8, car: 20, hub: 7, chip: 7, cast: 5, watch: 6, printer: 12, cluster: 16, device: 11 }[this._visual(n)] || 12;
   }
 
   /* box centred on (cx,cy) on the floor, from z0 to z0+h */
@@ -1274,13 +1296,26 @@ class LuceNetworkCard extends HTMLElement {
         for (let i = 0; i < 4; i++) { const p = this._P(x - 7 + i * 4.5, y + 8.1, 4); ctx.fillStyle = i < 3 ? COL.ok : COL.down; ctx.beginPath(); ctx.arc(p[0], p[1], 1.1 * S + 0.3, 0, TAU); ctx.fill(); }
         const [gx, gy] = this._P(x, y, 42);
         const r = 15 * S;
-        this._glow(ctx, gx, gy, r * 2.6, n.online === false ? COL.bad : "#5eb3ff", 0.55 + 0.3 * act);
+        const ha = n.kind === "hub";
+        this._glow(ctx, gx, gy, r * 2.6, n.online === false ? COL.bad : ha ? ZCOL.ha : "#5eb3ff", 0.55 + 0.3 * act);
         const gg = ctx.createRadialGradient(gx - r * 0.35, gy - r * 0.35, r * 0.1, gx, gy, r);
-        gg.addColorStop(0, n.online === false ? "#ff9b92" : "#a7d6ff"); gg.addColorStop(1, n.online === false ? "#a33" : "#2a78d4");
+        gg.addColorStop(0, n.online === false ? "#ff9b92" : ha ? "#9fe6ff" : "#a7d6ff"); gg.addColorStop(1, n.online === false ? "#a33" : ha ? "#0b8fc4" : "#2a78d4");
         ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(gx, gy, r, 0, TAU); ctx.fill();
-        ctx.save(); ctx.translate(gx - r * 0.85, gy - r * 0.85); ctx.scale((r * 1.7) / 24, (r * 1.7) / 24); ctx.fillStyle = "rgba(255,255,255,0.55)"; ctx.fill(iconPath("web")); ctx.restore();
+        ctx.save(); ctx.translate(gx - r * 0.7, gy - r * 0.7); ctx.scale((r * 1.4) / 24, (r * 1.4) / 24); ctx.fillStyle = ha ? "rgba(255,255,255,0.9)" : "rgba(255,255,255,0.55)"; ctx.fill(iconPath(ha ? "hub" : "web")); ctx.restore();
         const pb = this._P(x, y, 8), pt = this._P(x, y, 42 - 15);
         ctx.strokeStyle = "rgba(94,179,255,0.35)"; ctx.lineWidth = 2 * S; ctx.beginPath(); ctx.moveTo(pb[0], pb[1]); ctx.lineTo(pt[0], pt[1]); ctx.stroke();
+        break;
+      }
+      case "coordinator": {
+        this._boxC(ctx, x, y, 0, 30, 30, 10, "#e9ecef");
+        this._box(ctx, x + 19, y + 5, 3, 9, 6, 3.2, "#2b6fd6", "#1f55a8", "#174082");
+        this._boxC(ctx, x + 24.5, y + 5, 3.3, 2.5, 4, 2.4, "#c9ced4");
+        const [lx, ly] = this._P(x, y + 15.1, 5);
+        ctx.fillStyle = n.online === false ? COL.bad : COL.ok; ctx.beginPath(); ctx.arc(lx, ly, Math.max(1, 1.5 * S), 0, TAU); ctx.fill();
+        const [rx, ry] = this._P(x, y, 10);
+        ctx.strokeStyle = ZCOL.ha; ctx.globalAlpha *= 0.55 + 0.45 * Math.sin(t * 2.2) ** 2; ctx.lineWidth = Math.max(1.2, 1.8 * S);
+        ctx.beginPath(); ctx.ellipse(rx, ry, 9 * 1.2247 * S, 9 * 0.7071 * S, 0, 0, TAU); ctx.stroke();
+        ctx.globalAlpha = n.online === false ? 0.5 : 1;
         break;
       }
       case "router": {
@@ -1414,6 +1449,11 @@ class LuceNetworkCard extends HTMLElement {
         const p = this._P(x + 21, y + 6, 7); ctx.fillStyle = "#ffeebb"; ctx.beginPath(); ctx.arc(p[0], p[1], Math.max(0.8, 1.2 * S), 0, TAU); ctx.fill();
         break;
       }
+      case "button": {
+        this._boxC(ctx, x, y, 0, 9, 9, 2.6, "#eceff2");
+        const [bx2, by2] = this._P(x, y, 2.7); ctx.fillStyle = act > 0 ? ZCOL.msg : "#b9c1ca"; ctx.beginPath(); ctx.ellipse(bx2, by2, 3 * 1.2247 * S, 3 * 0.7071 * S, 0, 0, TAU); ctx.fill();
+        break;
+      }
       case "hub": case "chip": {
         this._boxC(ctx, x, y, 0, 12, 12, 4.5, v === "hub" ? "#e6e9ed" : "#2f3a46");
         const p = this._P(x, y, 4.6); ctx.fillStyle = act > 0.02 ? COL.ok : "#2f7a55"; ctx.beginPath(); ctx.arc(p[0], p[1], Math.max(0.8, 1.2 * S), 0, TAU); ctx.fill();
@@ -1449,6 +1489,7 @@ class LuceNetworkCard extends HTMLElement {
   }
 
   _labelLines(n) {
+    if (this._z) return this._zLabelLines(n);
     const d = this._disp.get(n.id) || { d: 0, u: 0 };
     const name = n.type === "internet" ? [n.name, n.label].filter(Boolean).join(" · ") : n.name;
     const lines = [{ t: name, f: "name" }];
@@ -1491,7 +1532,7 @@ class LuceNetworkCard extends HTMLElement {
       ctx.font = `600 ${fs}px Inter,Roboto,sans-serif`;
       let w = ctx.measureText(lines[0].t).width;
       ctx.font = `500 ${fs - 1}px Inter,Roboto,sans-serif`;
-      for (const l of lines.slice(1)) w = Math.max(w, ctx.measureText(Array.isArray(l.t) ? l.t.join("   ") : l.t).width);
+      for (const l of lines.slice(1)) w = Math.max(w, ctx.measureText(l.seg ? l.seg.map((x) => x[0]).join("") : Array.isArray(l.t) ? l.t.join("   ") : l.t).width);
       w = Math.min(w, 190) + 16;
       const lh = fs + 3.5, h = lines.length * lh + 9;
       const [ax, ay] = this._P(n.wx, n.wy, this._anchorZ(n) + 3);
@@ -1527,6 +1568,10 @@ class LuceNetworkCard extends HTMLElement {
           ctx.fillStyle = "#8ccaff"; ctx.fillText(l.t[0], bx + 8, ly);
           const wa = ctx.measureText(`${l.t[0]}   `).width;
           ctx.fillStyle = "#ffb26b"; ctx.fillText(l.t[1], bx + 8 + wa, ly);
+        } else if (l.f === "seg") {
+          ctx.font = `500 ${fs - 1}px Inter,Roboto,sans-serif`;
+          let x0 = bx + 8;
+          for (const [tx, col] of l.seg) { ctx.fillStyle = col; ctx.fillText(tx, x0, ly); x0 += ctx.measureText(tx).width; }
         } else { ctx.font = `500 ${fs - 1.5}px Inter,Roboto,sans-serif`; ctx.fillStyle = "#97a2ad"; ctx.fillText(this._clip(ctx, l.t, w - 14), bx + 8, ly); }
         ly += lh;
       }
@@ -1671,6 +1716,7 @@ class LuceNetworkCard extends HTMLElement {
   _linkText(n) { if (n.linkUnknown) return `${this._t("link")} ${this._t("unknownLink")}`; return n.link === "wifi" ? `${this._t("wifi")}${n.band ? ` ${n.band} GHz` : ""}` : this._t("wired"); }
 
   _updateHeader() {
+    if (this._z) return this._zHeader();
     const g = this._graph;
     this._el.wd.textContent = g.internet.down == null ? "–" : this._fmt(g.internet.down);
     this._el.wu.textContent = g.internet.up == null ? "–" : this._fmt(g.internet.up);
@@ -1697,6 +1743,7 @@ class LuceNetworkCard extends HTMLElement {
   }
 
   _liveText() {
+    if (this._z) return this._zLiveText();
     let s;
     if (this._config.demo) s = this._t("demo");
     else if (this._fresh) { const sec = Math.max(0, Math.round((Date.now() - this._fresh) / 1000)); s = `${this._t("live")} · ${sec < 3 ? this._t("now") : this._t("ago", { s: sec < 90 ? `${sec} s` : `${Math.round(sec / 60)} min` })}`; }
@@ -1715,6 +1762,7 @@ class LuceNetworkCard extends HTMLElement {
   _renderPanels() {
     const g = this._graph;
     if (!g) return;
+    if (this._z) return this._zPanels();
     this._liveText();
     let sel = this._sel && g.byId.get(this._sel);
     if (this._sel && !sel) this._sel = null;
@@ -1853,3 +1901,386 @@ if (!customElements.get(TAG)) customElements.define(TAG, LuceNetworkCard);
 window.customCards = window.customCards || [];
 if (!window.customCards.some((c) => c.type === TAG)) window.customCards.push({ type: TAG, name: "Luce Network Card", description: "Live animated map of your network traffic", preview: false });
 console.info(`%c LUCE-NETWORK-CARD %c ${VERSION} `, "background:#5eb3ff;color:#000;font-weight:700", "background:#111;color:#fff");
+
+/* ---------------------------------------------------------------------------
+ * Zigbee mode (custom:luce-zigbee-card)
+ * Same engine, different meaning: the coordinator is the router, Zigbee
+ * routers (mains-powered devices) are nodes, end devices hang below the
+ * router they use. Arcs are coloured by link quality (LQI). Packets are real
+ * messages: each time a device reports, a packet travels hop by hop to the
+ * coordinator. Data: Zigbee2MQTT devices in the HA registry and the
+ * "Network map" sensor (raw map requested by the card).
+ * ------------------------------------------------------------------------- */
+const ZCOL = { good: "#3ddc97", fair: "#f5c542", weak: "#ff6a5e", none: "#8b96a3", msg: "#7ee0ff", ha: "#18bcf2" };
+const lqiClass = (q) => (q == null ? "none" : q >= 120 ? "good" : q >= 60 ? "fair" : "weak");
+
+Object.assign(STR.it, {
+  zTitle: "Rete Zigbee",
+  zDesc: "Ogni arco è un collegamento radio: verde forte, giallo medio, rosso debole. I pacchetti sono i messaggi dei dispositivi che viaggiano, salto per salto, fino al coordinatore.",
+  lgGood: "Collegamento forte (LQI ≥ 120)", lgFair: "Collegamento medio (60–119)", lgWeak: "Collegamento debole (< 60)", lgMsg: "Messaggio verso il coordinatore",
+  zHint: "Tocca un dispositivo per vedere da quali router passa il suo segnale. Toccalo di nuovo per vedere tutto.",
+  coordinator: "Coordinatore", router: "Router", endDevice: "Dispositivo finale", ha: "Home Assistant",
+  roleCoord: "Coordinatore della rete", roleRouter: "Router: ripete il segnale per gli altri", roleEnd: "Dispositivo finale",
+  battery: "Batteria", lastMsg: "Ultimo messaggio", lqi: "Qualità del segnale", ieee: "Indirizzo IEEE", nwk: "Indirizzo di rete",
+  weakest: "Collegamenti più deboli", scan: "Aggiorna mappa", scanning: "Scansione… (1–2 min)",
+  mapAge: "Mappa di {s} fa", mapNow: "Mappa aggiornata ora", mapNever: "Mappa non ancora scansionata",
+  noMap: "Collegamenti non ancora noti: premi «Aggiorna mappa» per scoprire da quale router passa ogni dispositivo.",
+  bridgeOff: "Zigbee2MQTT non è collegato", zOffline: "Dispositivi offline: {n}", mapOld: "Mappa vecchia di {d} giorni", scanFail: "La scansione non ha risposto: riprova",
+  zWholeSub: "{r} router · {e} dispositivi finali", onlineOf: "online su {t}", avgLqi: "LQI medio",
+  devicesZ: "dispositivi", routers: "Router", ends: "Dispositivi finali", weakLinks: "Collegamenti deboli", mapUpd: "Mappa",
+  q_good_l: "forte", q_fair_l: "medio", q_weak_l: "debole", q_none_l: "non noto", lastHop: "LQI dell'ultimo salto",
+  ago_now: "adesso", ago_m: "{n} min fa", ago_h: "{n} h fa", ago_d: "{n} g fa", allGood: "Nessun collegamento debole",
+  zSource: "Dati da Zigbee2MQTT.", path: "Percorso",
+});
+Object.assign(STR.en, {
+  zTitle: "Zigbee network",
+  zDesc: "Each arc is a radio link: green strong, yellow fair, red weak. Packets are device messages travelling hop by hop to the coordinator.",
+  lgGood: "Strong link (LQI ≥ 120)", lgFair: "Fair link (60–119)", lgWeak: "Weak link (< 60)", lgMsg: "Message to the coordinator",
+  zHint: "Tap a device to see which routers its signal goes through. Tap it again to show everything.",
+  coordinator: "Coordinator", router: "Router", endDevice: "End device", ha: "Home Assistant",
+  roleCoord: "Network coordinator", roleRouter: "Router: repeats the signal for others", roleEnd: "End device",
+  battery: "Battery", lastMsg: "Last message", lqi: "Signal quality", ieee: "IEEE address", nwk: "Network address",
+  weakest: "Weakest links", scan: "Refresh map", scanning: "Scanning… (1–2 min)",
+  mapAge: "Map from {s} ago", mapNow: "Map just updated", mapNever: "Map not scanned yet",
+  noMap: "Links not known yet: press “Refresh map” to find which router each device uses.",
+  bridgeOff: "Zigbee2MQTT is not connected", zOffline: "Devices offline: {n}", mapOld: "Map is {d} days old", scanFail: "The scan did not answer: try again",
+  zWholeSub: "{r} routers · {e} end devices", onlineOf: "online of {t}", avgLqi: "Average LQI",
+  devicesZ: "devices", routers: "Routers", ends: "End devices", weakLinks: "Weak links", mapUpd: "Map",
+  q_good_l: "strong", q_fair_l: "fair", q_weak_l: "weak", q_none_l: "unknown", lastHop: "last-hop LQI",
+  ago_now: "now", ago_m: "{n} min ago", ago_h: "{n} h ago", ago_d: "{n} d ago", allGood: "No weak links",
+  zSource: "Data from Zigbee2MQTT.", path: "Path",
+});
+
+Object.assign(LuceNetworkCard.prototype, {
+  _zCount(n) { let k = 0; for (const c of n.children) { if (c.role === "Router" || c.role === "EndDevice") k++; if (c.type === "cluster") k += c.count || 0; k += this._zCount(c); } return k; },
+
+  _ago(ts) {
+    const s = Math.max(0, (Date.now() - ts) / 1000);
+    if (s < 60) return this._t("ago_now");
+    if (s < 3600) return this._t("ago_m", { n: Math.round(s / 60) });
+    if (s < 86400) return this._t("ago_h", { n: Math.round(s / 3600) });
+    return this._t("ago_d", { n: Math.round(s / 86400) });
+  },
+
+  /* ------------------------------------------------------------ data */
+  _zigbeeGraph() {
+    const h = this._hass;
+    if (!h) return null;
+    const c = this._config;
+    const base = c.base_topic || "zigbee2mqtt";
+    const mapEnt = c.map_entity || `sensor.${base}_bridge_network_map`;
+    const bridgeEnt = c.bridge_entity || `binary_sensor.${base}_bridge_connection_state`;
+    const ms = this._state(mapEnt);
+    const map = ms && Array.isArray(ms.attributes.nodes) && Array.isArray(ms.attributes.links) ? ms.attributes : null;
+    const bs = this._state(bridgeEnt);
+    this._zInfo = { base, mapEnt, bridgeEnt, mapTs: map ? Date.parse(ms.last_updated) : null, bridgeOn: bs ? bs.state === "on" : null };
+    const idx = new Map();
+    for (const e of Object.values(h.entities || {})) if (e.device_id) { if (!idx.has(e.device_id)) idx.set(e.device_id, []); idx.get(e.device_id).push(e.entity_id); }
+    const byIeee = new Map();
+    let coordDev = null, coordIeee = null;
+    for (const d of Object.values(h.devices || {})) {
+      const idf = (d.identifiers || []).find((x) => x[0] === "mqtt" && String(x[1]).startsWith(base) && /0x[0-9a-f]{16}/i.test(x[1]));
+      if (!idf) continue;
+      const ieee = String(idf[1]).match(/0x[0-9a-f]{16}/i)[0].toLowerCase();
+      if (/bridge/i.test(idf[1])) { coordDev = d; coordIeee = ieee; continue; }
+      byIeee.set(ieee, d);
+    }
+    const metrics = (d) => {
+      const out = { lqi: null, battery: null, act: null, online: null, entity: null };
+      const ents = (d && idx.get(d.id)) || [];
+      let any = false, ok = false, act = 0, seen = null;
+      for (const eid of ents) {
+        const s = h.states[eid];
+        if (!s) continue;
+        any = true;
+        if (s.state !== "unavailable") ok = true;
+        const a = s.attributes;
+        const t = Date.parse(s.last_reported || s.last_updated);
+        if (t > act) act = t;
+        if (/_linkquality$/.test(eid) || a.unit_of_measurement === "lqi") out.lqi = num(s.state);
+        else if (a.device_class === "battery" && eid.startsWith("sensor.")) out.battery = num(s.state);
+        else if (/_last_seen$/.test(eid) && a.device_class === "timestamp") { const v = Date.parse(s.state); if (!Number.isNaN(v)) seen = v; }
+        else if (!out.entity && !/^(update|button|select|number)\./.test(eid)) out.entity = eid;
+      }
+      out.entity = out.entity || ents[0] || null;
+      out.online = any ? ok : null;
+      out.act = seen || act || null;
+      return out;
+    };
+    const list = [];
+    const nodes = map ? map.nodes : [...byIeee.keys()].map((ieee) => ({ ieeeAddr: ieee }));
+    for (const nd of nodes) {
+      const ieee = String(nd.ieeeAddr || "").toLowerCase();
+      if (nd.type === "Coordinator") { coordIeee = coordIeee || ieee; continue; }
+      if (coordIeee && ieee === coordIeee) continue;
+      const d = byIeee.get(ieee);
+      const m = metrics(d);
+      const def = nd.definition || {};
+      const area = d && d.area_id && h.areas && h.areas[d.area_id] ? h.areas[d.area_id].name : null;
+      list.push({
+        ieee, nwk: nd.networkAddress, role: nd.type || (m.battery != null ? "EndDevice" : "Router"),
+        name: (d && (d.name_by_user || d.name)) || nd.friendlyName || ieee, desc: def.description || "",
+        model: def.model || (d && d.model) || nd.modelID || "", maker: def.vendor || (d && d.manufacturer) || nd.manufacturerName || "",
+        lqiLive: m.lqi, battery: m.battery, act: m.act, online: m.online !== false, entity: m.entity, area,
+      });
+    }
+    const coordMeta = { ieee: coordIeee, model: (coordDev && coordDev.model) || "", maker: (coordDev && coordDev.manufacturer) || "", online: this._zInfo.bridgeOn !== false, entity: bridgeEnt };
+    const links = map ? map.links.map((l) => ({
+      s: String((l.source && l.source.ieeeAddr) || l.sourceIeeeAddr || "").toLowerCase(),
+      t: String((l.target && l.target.ieeeAddr) || l.targetIeeeAddr || "").toLowerCase(),
+      q: num(l.linkquality != null ? l.linkquality : l.lqi), rel: l.relationship,
+    })) : null;
+    return this._zBuild(list, links, coordMeta);
+  },
+
+  _zBuild(list, links, coordMeta) {
+    const items = [], byId = new Map();
+    const add = (n) => { n.children = []; n.down = null; n.up = null; items.push(n); byId.set(n.id, n); return n; };
+    const root = add({ id: "internet", type: "internet", kind: "hub", name: this._t("ha"), parent: null, online: true });
+    const coord = add({
+      id: "coord", type: "gateway", kind: "coordinator", name: this._config.coordinator_name || this._t("coordinator"), role: "Coordinator",
+      parent: root.id, link: "wired", ieee: coordMeta.ieee, nwk: 0, model: coordMeta.model, maker: coordMeta.maker, online: coordMeta.online, entity: coordMeta.entity,
+    });
+    for (const x of list) {
+      let kind = guessKind(`${x.name} ${x.desc} ${x.model}`);
+      if (kind === "device" && x.role === "Router") kind = "plug";
+      if (kind === "router") kind = "plug";
+      add({ ...x, id: `z:${x.ieee}`, type: "device", kind, parent: coord.id, link: "wifi", lqi: null });
+    }
+    const key = (ieee) => (ieee && ieee === coord.ieee ? "coord" : `z:${ieee}`);
+    if (links) {
+      const adj = new Map(), childOf = new Map();
+      const put = (a, b, q) => {
+        if (!adj.has(a)) adj.set(a, new Map());
+        const m = adj.get(a);
+        if (!m.has(b) || (q || 0) > (m.get(b) || 0)) m.set(b, q);
+      };
+      for (const l of links) {
+        const S = key(l.s), T = key(l.t);
+        if (!byId.has(S) || !byId.has(T) || S === T) continue;
+        put(S, T, l.q); put(T, S, l.q);
+        /* entry in T's neighbour table: relationship 1 = S is T's child */
+        if (l.rel === 1 && byId.get(S).role !== "Router" && S !== "coord") {
+          const cur = childOf.get(S);
+          if (!cur || (l.q || 0) > (cur.q || 0)) childOf.set(S, { p: T, q: l.q });
+        }
+      }
+      const isRouter = (id) => id === "coord" || (byId.get(id) && byId.get(id).role === "Router");
+      /* Zigbee-style route cost per link (1 best … 7 worst), shortest path from the coordinator */
+      const cost = (q) => (q == null ? 7 : q >= 200 ? 1 : q >= 150 ? 2 : q >= 110 ? 3 : q >= 80 ? 4 : q >= 50 ? 5 : q >= 25 ? 6 : 7);
+      const dist = new Map([["coord", 0]]), done = new Set();
+      for (let guard = 0; guard < 500; guard++) {
+        let u = null;
+        for (const [id, d] of dist) if (!done.has(id) && (u == null || d < dist.get(u))) u = id;
+        if (u == null) break;
+        done.add(u);
+        for (const [o, q] of adj.get(u) || []) {
+          if (!isRouter(o) || o === "coord" || done.has(o)) continue;
+          const nd = dist.get(u) + cost(q);
+          if (!dist.has(o) || nd < dist.get(o)) { dist.set(o, nd); const r = byId.get(o); r.parent = u; r.lqi = q; }
+        }
+      }
+      for (const n of items) {
+        if (n.type !== "device" || n.role === "Router") continue;
+        const ch = childOf.get(n.id);
+        if (ch) { n.parent = ch.p; n.lqi = ch.q; continue; }
+        let best = null;
+        for (const [o, q] of adj.get(n.id) || []) if (isRouter(o) && (!best || (q || 0) > (best.q || 0))) best = { o, q };
+        if (best) { n.parent = best.o; n.lqi = best.q; }
+      }
+    }
+    for (const n of items) if (n.type === "device" && n.lqi == null) { n.lqi = n.lqiLive; n.lqiIsLive = n.lqiLive != null; }
+    for (const n of items) if (n.parent && byId.has(n.parent)) byId.get(n.parent).children.push(n);
+    for (const n of items) if (n.type === "device" && n.children.length) { n.type = "node"; n.room = n.area || null; }
+    this._finish(items, byId, root, coord);
+    this._zHasMap = !!links;
+    return { items, byId, internet: root, gateway: coord };
+  },
+
+  _zDemo() {
+    const now = Date.now();
+    if (!this._zd) {
+      const R = [["Presa Cucina", "coord", 168], ["Presa Salotto", "coord", 142], ["Lampada Studio", "z:r0", 121], ["Ciabatta Consolle", "z:r1", 96], ["Presa Camera", "z:r2", 74], ["Interruttore Giardino", "z:r3", 48]];
+      const E = [["Sensore temperatura Cucina", "z:r0", 150, 88], ["Porta ingresso", "z:r0", 132, 64], ["Pulsante IKEA", "coord", 180, 92], ["Sensore movimento Corridoio", "z:r1", 110, 71],
+        ["Termostato Salotto", "z:r1", 125, 55], ["Sensore temperatura Studio", "z:r2", 102, 81], ["Finestra Studio", "z:r2", 88, 47], ["Sensore temperatura Camera", "z:r4", 66, 39],
+        ["Allagamento Bagno", "z:r4", 58, 76], ["Sensore temperatura Esterno", "z:r5", 34, 22], ["Pulsante Letto", "z:r4", 91, 68], ["Sensore luce Ingresso", "z:r0", 140, 95],
+        ["Vibrazione Cancello", "z:r5", 41, 58], ["Sensore temperatura Bagno", "z:r3", 77, 83], ["Porta Garage", "z:r3", 52, 61]];
+      const rooms = ["Cucina", "Salotto", "Studio", "Consolle", "Camera", "Giardino"];
+      const list = R.map(([name], i) => ({ ieee: `r${i}`, nwk: 1000 + i, role: "Router", name, model: "Smart plug", maker: "Tuya", online: true, area: rooms[i], act: now - 60000 * i }));
+      E.forEach(([name], i) => list.push({ ieee: `e${i}`, nwk: 2000 + i, role: "EndDevice", name, model: "Sensor", maker: "Aqara", online: i !== 12, battery: E[i][3], act: now - 300000 * i }));
+      const links = [];
+      R.forEach(([, p, q], i) => links.push({ s: `r${i}`, t: p === "coord" ? "c0" : p.slice(2), q, rel: 0 }));
+      E.forEach(([, p, q], i) => links.push({ s: `e${i}`, t: p === "coord" ? "c0" : p.slice(2), q, rel: 1 }));
+      this._zd = { list, links };
+    }
+    const g = this._zBuild(this._zd.list.map((x) => ({ ...x })), this._zd.links, { ieee: "c0", model: "SkyConnect", maker: "Nabu Casa", online: true });
+    this._zInfo = { mapTs: now - 2 * 3600000, bridgeOn: true };
+    const devs = g.items.filter((n) => n.role && n.role !== "Coordinator" && n.online !== false);
+    this._zQ = this._zQ || [];
+    for (let k = 0; k < 2; k++) if (Math.random() < 0.7) { const n = devs[Math.floor(Math.random() * devs.length)]; this._zQ.push(n.id); const src = this._zd.list.find((x) => `z:${x.ieee}` === n.id); if (src) src.act = now; }
+    return g;
+  },
+
+  /* new reports since the last build become packets */
+  _zTrack(g) {
+    if (this._config.demo) return;
+    const first = !this._zAct;
+    const next = new Map();
+    for (const n of g.items) if (n.act) {
+      next.set(n.id, n.act);
+      if (!first && this._zAct.has(n.id) && n.act > this._zAct.get(n.id)) (this._zQ = this._zQ || []).push(n.id);
+    }
+    this._zAct = next;
+  },
+
+  _zEnqueue(edges) {
+    if (!this._zQ || !this._zQ.length) return;
+    const g = this._graph, byChild = new Map(edges.map((e) => [e.n.id, e]));
+    for (const id of this._zQ.splice(0)) {
+      let n = g.byId.get(id), k = 0;
+      while (n && n.parent && byChild.has(n.id) && k < 8) {
+        let st = this._edges.get(n.id);
+        if (!st) { st = { acc: 0, pk: [] }; this._edges.set(n.id, st); }
+        if (st.pk.length < 24) st.pk.push({ t: -k * 0.9, dir: -1, sz: 2.6, sp: 1 / 0.95, col: ZCOL.msg });
+        k++;
+        n = g.byId.get(n.parent);
+      }
+    }
+  },
+
+  _zScan() {
+    this._zScanAt = Date.now();
+    this._zScanFail = false;
+    if (!this._config.demo && this._hass) {
+      const base = (this._zInfo && this._zInfo.base) || this._config.base_topic || "zigbee2mqtt";
+      this._hass.callService("mqtt", "publish", { topic: `${base}/bridge/request/networkmap`, payload: JSON.stringify({ type: "raw", routes: false }) });
+    } else setTimeout(() => { this._zScanAt = null; this._liveText(); }, 4000);
+    this._liveText();
+  },
+
+  _zScanning() {
+    if (!this._zScanAt) return false;
+    const info = this._zInfo || {};
+    if (info.mapTs && info.mapTs > this._zScanAt) { this._zScanAt = null; return false; }
+    if (Date.now() - this._zScanAt > 240000) { this._zScanAt = null; this._zScanFail = true; return false; }
+    return true;
+  },
+
+  /* ---------------------------------------------------------- labels */
+  _zLabelLines(n) {
+    const lines = [{ t: n.name, f: "name" }];
+    if (n.type === "internet") return lines;
+    if (n.type === "gateway") { lines.push({ t: `${this._zCount(n)} ${this._t("devicesZ")}`, f: "sub" }); return lines; }
+    if (n.type === "cluster") return lines;
+    const seg = [];
+    if (n.lqi != null) seg.push([`LQI ${n.lqi}`, ZCOL[lqiClass(n.lqi)]]);
+    if (n.battery != null) seg.push([`${seg.length ? "   " : ""}${n.battery}%`, n.battery < 20 ? ZCOL.weak : "#c9d1da"]);
+    if (seg.length) lines.push({ seg, f: "seg" });
+    const parts = [n.role === "Router" ? this._t("router") : this._t("endDevice")];
+    if (n.type === "node") parts[0] = `${this._t("router")} · ${this._zCount(n)}`;
+    if (n.online === false) parts.push(this._t("offline"));
+    else if (n.act) parts.push(this._ago(n.act));
+    lines.push({ t: parts.join(" · "), f: "sub" });
+    return lines;
+  },
+
+  /* ----------------------------------------------------------- header */
+  _zHeader() {
+    const g = this._graph, info = this._zInfo || {};
+    const devs = g.items.filter((n) => n.role === "Router" || n.role === "EndDevice");
+    const off = devs.filter((n) => n.online === false).length;
+    this._el.tot.innerHTML = `<span style="color:${ZCOL.good}">${devs.length - off} ${esc(this._t("online"))}</span>${off ? `<span style="color:${ZCOL.weak}">${off} ${esc(this._t("offline"))}</span>` : ""}`;
+    this._el.cl.textContent = `${devs.length} ${this._t("devicesZ")}`;
+    const al = [];
+    if (info.bridgeOn === false) al.push(`<div>${esc(this._t("bridgeOff"))}</div>`);
+    if (off) al.push(`<div class="w">${esc(this._t("zOffline", { n: off }))}</div>`);
+    if (!this._zHasMap && info.bridgeOn !== false) al.push(`<div class="w">${esc(this._t("noMap"))}</div>`);
+    else if (info.mapTs && Date.now() - info.mapTs > 7 * 86400000) al.push(`<div class="w">${esc(this._t("mapOld", { d: Math.round((Date.now() - info.mapTs) / 86400000) }))}</div>`);
+    if (this._zScanFail) al.push(`<div class="w">${esc(this._t("scanFail"))}</div>`);
+    this._el.al.innerHTML = al.join("");
+    this._el.live.classList.toggle("st", info.bridgeOn === false);
+    this._el.live.classList.toggle("dm", !!this._config.demo);
+    this._liveText();
+  },
+
+  _zLiveText() {
+    const info = this._zInfo || {};
+    const scanning = this._zScanning();
+    const fresh = info.mapTs && Date.now() - info.mapTs < 60000;
+    this._el.live.querySelector("span").textContent = scanning ? this._t("scanning") : fresh ? this._t("mapNow") : info.mapTs ? this._t("mapAge", { s: this._ago(info.mapTs).replace(/ (fa|ago)$/, "") }) : this._t("mapNever");
+    this._el.zb.disabled = scanning;
+    this._el.zb.textContent = this._t("scan");
+    this._el.fl.innerHTML = `${esc(this._t("footer", { v: VERSION }))}${this._config.demo ? ` · <span class="demo">${esc(this._t("demo"))}</span>` : ""}`;
+  },
+
+  /* ----------------------------------------------------------- panels */
+  _zStat(lbl, val, unit, pct, col, sub) {
+    return `<div><div class="rl">${esc(lbl)}</div><div class="rv"><b style="color:${col}">${esc(val)}</b><small>${esc(unit || "")}</small></div><div class="pb"><i style="width:${clamp(pct, 0, 100).toFixed(1)}%;background:${col}"></i></div><div class="sm">${esc(sub || "")}</div></div>`;
+  },
+
+  _zPanels() {
+    const g = this._graph;
+    this._liveText();
+    const sel = this._sel && g.byId.get(this._sel);
+    if (this._sel && !sel) this._sel = null;
+    this._el.ro.innerHTML = sel && sel.type !== "internet" && sel.type !== "cluster" ? this._zReadout(sel) : this._zWhole();
+    const devs = g.items.filter((n) => n.role === "Router" || n.role === "EndDevice");
+    const weak = devs.filter((n) => n.online === false || (n.lqi != null && n.lqi < 120))
+      .sort((a, b) => (a.online === false ? -1 : 0) - (b.online === false ? -1 : 0) || (a.lqi == null ? 999 : a.lqi) - (b.lqi == null ? 999 : b.lqi))
+      .slice(0, this._expanded ? 12 : 8);
+    this._el.bz.innerHTML = `<div class="cap">${esc(this._t("weakest"))}</div>${weak.length ? weak.map((n) => {
+      const cls = n.online === false ? "weak" : lqiClass(n.lqi);
+      const v = n.online === false ? this._t("offline") : `LQI ${n.lqi}`;
+      return `<div class="row${n.id === this._sel ? " on" : ""}" data-id="${esc(n.id)}">${SVG_ICON(n.kind)}<span class="n">${esc(n.name)}</span><span class="v" style="color:${ZCOL[cls]}">${esc(v)}<br><span style="color:#97a2ad">${esc(n.battery != null ? `${n.battery}%` : "")}</span></span><div class="b"><i style="width:${n.online === false ? 100 : Math.max(3, (100 * (n.lqi || 0)) / 255).toFixed(1)}%;background:${ZCOL[cls]}"></i></div></div>`;
+    }).join("") : `<div class="empty">${esc(this._t("allGood"))}</div>`}`;
+  },
+
+  _zWhole() {
+    const g = this._graph, info = this._zInfo || {};
+    const devs = g.items.filter((n) => n.role === "Router" || n.role === "EndDevice");
+    const on = devs.filter((n) => n.online !== false).length;
+    const rs = devs.filter((n) => n.role === "Router").length;
+    const q = devs.filter((n) => n.lqi != null && n.online !== false).map((n) => n.lqi);
+    const avg = q.length ? Math.round(q.reduce((a, b) => a + b, 0) / q.length) : null;
+    const weak = devs.filter((n) => n.lqi != null && n.lqi < 60).length;
+    return `<div class="cap">${esc(this._t("readout"))}<span class="tag">Zigbee</span></div>
+<div class="hd"><div class="ic">${SVG_ICON("hub")}</div><div><div class="t">${esc(this._t("zTitle"))}</div><div class="s">${esc(this._t("zWholeSub", { r: rs, e: devs.length - rs }))}</div></div></div>
+<div class="rr">${this._zStat(this._t("online"), on, `/ ${devs.length}`, devs.length ? (100 * on) / devs.length : 0, on === devs.length ? ZCOL.good : ZCOL.fair, this._t("onlineOf", { t: devs.length }))}
+${this._zStat(this._t("avgLqi"), avg == null ? "–" : avg, "/ 255", avg ? (100 * avg) / 255 : 0, ZCOL[lqiClass(avg)], this._t(`q_${lqiClass(avg)}_l`))}</div>
+<div class="gr"><div><span>${esc(this._t("routers"))}</span><b>${rs}</b></div><div><span>${esc(this._t("ends"))}</span><b>${devs.length - rs}</b></div>
+<div><span>${esc(this._t("weakLinks"))}</span><b style="color:${weak ? ZCOL.weak : "inherit"}">${weak}</b></div><div><span>${esc(this._t("mapUpd"))}</span><b>${esc(info.mapTs ? this._ago(info.mapTs) : "–")}</b></div></div>
+<div class="note">${esc(this._t("zHint"))}</div>`;
+  },
+
+  _zReadout(n) {
+    const p = this._graph.byId.get(n.parent);
+    const role = n.type === "gateway" ? this._t("roleCoord") : n.role === "Router" ? this._t("roleRouter") : this._t("roleEnd");
+    const cls = lqiClass(n.lqi);
+    const stats = [];
+    if (n.type !== "gateway") stats.push(this._zStat(this._t("lqi"), n.lqi == null ? "–" : n.lqi, "/ 255", n.lqi ? (100 * n.lqi) / 255 : 0, ZCOL[cls], n.lqiIsLive ? this._t("lastHop") : this._t(`q_${cls}_l`)));
+    if (n.battery != null) stats.push(this._zStat(this._t("battery"), n.battery, "%", n.battery, n.battery < 20 ? ZCOL.weak : n.battery < 40 ? ZCOL.fair : ZCOL.good, ""));
+    else if (n.type === "node" || n.type === "gateway") stats.push(this._zStat(this._t("devicesZ"), this._zCount(n), "", 100, ZCOL.ha, ""));
+    const grid = [[this._t("path"), this._pathText(n)]];
+    if (n.act) grid.push([this._t("lastMsg"), this._ago(n.act)]);
+    if (n.model) grid.push([this._t("model"), n.model]);
+    if (n.maker) grid.push([this._t("maker"), n.maker]);
+    if (n.area) grid.push([this._t("area"), n.area]);
+    if (n.ieee) grid.push([this._t("ieee"), n.ieee]);
+    if (n.nwk != null) grid.push([this._t("nwk"), String(n.nwk)]);
+    const tag = n.online === false ? this._t("offline") : n.type === "gateway" ? this._t("coordinator") : n.role === "Router" ? this._t("router") : this._t("endDevice");
+    return `<div class="cap">${esc(this._t("readout"))}<span class="tag">${esc(tag)}</span></div>
+<div class="hd"><div class="ic">${SVG_ICON(n.type === "gateway" ? "hub" : n.kind)}</div><div><div class="t">${esc(n.name)}</div><div class="s">${esc(role)}${p && n.type !== "gateway" ? ` · ${this._lang() === "it" ? "su" : "via"} ${esc(p.name)}` : ""}</div></div></div>
+${stats.length ? `<div class="rr">${stats.join("")}</div>` : ""}
+<div class="gr">${grid.map(([k, v]) => `<div><span>${esc(k)}</span><b title="${esc(v)}">${esc(v)}</b></div>`).join("")}</div>
+<div class="note">${esc(this._t("zSource"))}</div>
+${n.entity && !this._config.demo ? `<button class="btn" data-more="${esc(n.entity)}">${esc(this._t("details"))}</button>` : ""}`;
+  },
+});
+
+class LuceZigbeeCard extends LuceNetworkCard {
+  static getStubConfig() { return {}; }
+  setConfig(config) { super.setConfig({ ...(config || {}), network: "zigbee" }); }
+}
+const ZTAG = "luce-zigbee-card";
+if (!customElements.get(ZTAG)) customElements.define(ZTAG, LuceZigbeeCard);
+if (!window.customCards.some((c) => c.type === ZTAG)) window.customCards.push({ type: ZTAG, name: "Luce Zigbee Card", description: "Live map of your Zigbee2MQTT network: routers, links and messages", preview: false });

@@ -191,6 +191,29 @@ Rates can be a sensor id (unit read from `unit_of_measurement`: bit/s, kbit/s, M
 
 Integrations usually poll every 30–120 s: the card eases the animation between updates, so it moves smoothly but never shows traffic that isn't there. On a dashboard the wheel scrolls the page; use the expand button (or Ctrl + wheel) to zoom and pan.
 
+### Zigbee map (`custom:luce-zigbee-card`)
+
+The same file also defines a Zigbee2MQTT map with the same look, built to be simpler than the Zigbee2MQTT force graph:
+
+- **A tree, not a web:** coordinator, then the routers (mains-powered devices that repeat the signal), then the end devices under the router they actually use. Only the links in use are drawn. Each router is picked like Zigbee does: the lowest-cost path from the coordinator, where a link costs 1 (excellent) to 7 (poor) depending on its LQI.
+- **Colour = signal:** green LQI ≥ 120, yellow 60–119, red below 60, with the value in the label.
+- **Real messages:** every time a device reports to Home Assistant, a packet travels hop by hop to the coordinator.
+- Tap a device for role, LQI, battery, last message, path, model, IEEE and network address. The side list shows the weakest links and offline devices first.
+
+```yaml
+type: custom:luce-zigbee-card
+```
+
+Press **Refresh map** on the card to ask Zigbee2MQTT for a fresh network scan (it publishes `zigbee2mqtt/bridge/request/networkmap` with `type: raw`; the result arrives in the bridge *Network map* sensor after 1–2 minutes). Until the first scan the card shows every device under the coordinator with dashed links.
+
+| Option | Description |
+| --- | --- |
+| `base_topic` | Zigbee2MQTT base topic, default `zigbee2mqtt` |
+| `map_entity` | Network map sensor, default `sensor.<base_topic>_bridge_network_map` |
+| `bridge_entity` | Bridge connection sensor, default `binary_sensor.<base_topic>_bridge_connection_state` |
+| `coordinator_name` | Label of the coordinator |
+| `height`, `title`, `language`, `demo` | As for the network card |
+
 ## License
 
 MIT
