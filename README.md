@@ -193,6 +193,8 @@ Integrations usually poll every 30–120 s: the card eases the animation between
 
 ### Zigbee map (`custom:luce-zigbee-card`)
 
+![Luce Zigbee Card preview](zigbee-preview.webp)
+
 The same file also defines a Zigbee2MQTT map with the same look, built to be simpler than the Zigbee2MQTT force graph:
 
 - **A tree, not a web:** coordinator, then the routers (mains-powered devices that repeat the signal), then the end devices under the router they actually use. Only the links in use are drawn. Each router is picked like Zigbee does: the lowest-cost path from the coordinator, where a link costs 1 (excellent) to 7 (poor) depending on its LQI.

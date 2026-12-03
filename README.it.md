@@ -70,6 +70,8 @@ Tutte le opzioni sono nel [README inglese](README.md#luce-network-card).
 
 ### Mappa Zigbee (`custom:luce-zigbee-card`)
 
+![Anteprima di Luce Zigbee Card](zigbee-preview.webp)
+
 Stesso file, stessa grafica, per Zigbee2MQTT, ma più semplice della mappa di Zigbee2MQTT: un albero coordinatore → router → dispositivi, solo i collegamenti usati, colore in base alla qualità del segnale (verde LQI ≥ 120, giallo 60–119, rosso sotto 60) e un pacchetto che viaggia fino al coordinatore ogni volta che un dispositivo manda un messaggio. Tocca un dispositivo per ruolo, LQI, batteria, ultimo messaggio e percorso; a lato i collegamenti più deboli. Il pulsante **Aggiorna mappa** chiede a Zigbee2MQTT una nuova scansione (1–2 minuti).
 
 ```yaml
