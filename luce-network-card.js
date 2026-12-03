@@ -2028,7 +2028,7 @@ Object.assign(LuceNetworkCard.prototype, {
     const links = map ? map.links.map((l) => ({
       s: String((l.source && l.source.ieeeAddr) || l.sourceIeeeAddr || "").toLowerCase(),
       t: String((l.target && l.target.ieeeAddr) || l.targetIeeeAddr || "").toLowerCase(),
-      q: num(l.linkquality != null ? l.linkquality : l.lqi), rel: l.relationship,
+      q: num(l.linkquality != null ? l.linkquality : l.lqi) || null, rel: l.relationship, /* 0 = not measured (sleepy child) */
     })) : null;
     return this._zBuild(list, links, coordMeta);
   },
