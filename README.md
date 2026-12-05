@@ -177,6 +177,8 @@ devices:
 | `google_primary` | Name or room of the Google Wifi point that is the router |
 | `netalertx` | NetAlertX device-list sensor, or `{entity, parent, points}` (`points`: regex for Wifi-point names); `false` to ignore |
 | `google_platforms` | Extra registry platforms read as clients (device-registry heuristics), default none |
+| `lan_switch` | `false` disables the switch node. When Google reports two or more clients of a point as *wired*, they are grouped under a "Switch · LAN <point>" node; those whose chip maker (from NetAlertX) is a Wi‑Fi-only vendor (Espressif, Tuya, Shelly…) are shown as "Wi‑Fi through another access point", because Google sees them on the cable but they reach it through some other access point |
+| `lan_switch_name` | Name of that node, `{point}` is replaced by the point name |
 | `show_offline` | Also draw clients that are not home |
 | `max_devices` | Devices per zone before the rest go into "+N more", default 32 (60 expanded) |
 | `stale_after` | Minutes without updates before the "data stuck" alert, default 5 |

@@ -58,6 +58,8 @@ pannelli HTML  ──►  Lettura live · I più attivi / Collegamenti più debo
 | **Registro dispositivi di HA** | Sensori sullo stesso dispositivo | Velocità (`data_rate`), segnale (`signal_strength`), produttore, modello, stanza |
 | **YAML** | `wan`, `nodes`, `devices`, `count` | Linea Internet, promozione di un client a nodo, dispositivi aggiunti a mano |
 
+**Dispositivi "cablati" che non hanno la porta di rete**: Google segna *WIRED* i client che vede sulla porta LAN di un punto, anche quando sono dispositivi Wi‑Fi collegati a un altro access point che sta su quel cavo. Se un punto ha almeno due client "cablati", la card li raggruppa sotto un nodo **Switch · LAN <punto>**. Quelli con chip di un produttore solo Wi‑Fi (Espressif, Tuya, Shelly…, letto da NetAlertX tramite il MAC) appaiono come **Wi‑Fi tramite un altro access point**, con un arco tratteggiato grigio. A casa questo riguarda Ambient, Testa, Letto, Consolle, Luminarie, Luce Piscina, Ingresso e Pannello 1, tutti dietro lo switch di Studio.
+
 **Precedenza e doppioni**: Deco → Google (Insights, poi Foyer) → dispositivi da YAML → NetAlertX. Un dispositivo già visto per MAC o IP non viene aggiunto di nuovo.
 
 ### Topologia dell'installazione di casa
