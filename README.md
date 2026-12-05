@@ -199,7 +199,7 @@ Integrations usually poll every 30–120 s: the card eases the animation between
 
 The same file also defines a Zigbee2MQTT map with the same look, built to be simpler than the Zigbee2MQTT force graph:
 
-- **A tree, not a web:** coordinator, then the routers (mains-powered devices that repeat the signal), then the end devices under the router they actually use. Only the links in use are drawn. Each router is picked like Zigbee does: the lowest-cost path from the coordinator, where a link costs 1 (excellent) to 7 (poor) depending on its LQI.
+- **A tree, not a web:** coordinator, then the routers (mains-powered devices that repeat the signal), then the end devices under the router they actually use. Router paths come from the Zigbee routing tables (the map is requested with `routes: true`), end devices from the routers' neighbour tables. Only when a table is missing is a link estimated (lowest-cost path by LQI) and drawn dashed. Each link shows the LQI of its weaker direction.
 - **Colour = signal:** green LQI ≥ 120, yellow 60–119, red below 60, with the value in the label.
 - **Real messages:** every time a device reports to Home Assistant, a packet travels hop by hop to the coordinator.
 - Tap a device for role, LQI, battery, last message, path, model, IEEE and network address. The side list shows the weakest links and offline devices first.
@@ -208,7 +208,7 @@ The same file also defines a Zigbee2MQTT map with the same look, built to be sim
 type: custom:luce-zigbee-card
 ```
 
-Press **Refresh map** on the card to ask Zigbee2MQTT for a fresh network scan (it publishes `zigbee2mqtt/bridge/request/networkmap` with `type: raw`; the result arrives in the bridge *Network map* sensor after 1–2 minutes). Until the first scan the card shows every device under the coordinator with dashed links.
+Press **Refresh map** on the card to ask Zigbee2MQTT for a fresh network scan (it publishes `zigbee2mqtt/bridge/request/networkmap` with `type: raw` and `routes: true`; the result arrives in the bridge *Network map* sensor after 1–2 minutes). Until the first scan the card shows every device under the coordinator with dashed links.
 
 | Option | Description |
 | --- | --- |

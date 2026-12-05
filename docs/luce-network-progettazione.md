@@ -80,12 +80,16 @@ Internet 5G ─ Deco X3000-5G (gateway, "Study Deco")
 | `sensor.zigbee2mqtt_bridge_network_map` | Mappa grezza (`nodes`, `links`) ottenuta col pulsante **Aggiorna mappa**, che pubblica `zigbee2mqtt/bridge/request/networkmap` con `type: raw` |
 | `binary_sensor.zigbee2mqtt_bridge_connection_state` | Avviso se Zigbee2MQTT non è collegato |
 
-**Costruzione dell'albero**, per essere più leggibile del grafo a forze di Zigbee2MQTT:
+**Costruzione dell'albero**, per essere più leggibile del grafo a forze di Zigbee2MQTT. Il pulsante **Aggiorna mappa** chiede la mappa con le tabelle di instradamento (`routes: true`). La card usa, in quest'ordine:
 
-1. **Router**: percorso di costo minimo dal coordinatore (Dijkstra). Ogni collegamento costa da 1 a 7 in base all'LQI, come fa lo stack Zigbee.
-2. **Dispositivi finali**: sotto il router che li dichiara come figli (`relationship: 1`); in mancanza, sotto il vicino col segnale migliore.
-3. Si disegnano **solo i collegamenti usati**, colorati per qualità: verde ≥ 120, giallo 60–119, rosso < 60, tratteggiato se non misurato. Un LQI 0 nelle tabelle dei vicini significa "non misurato" (dispositivi che dormono).
-4. **Senza mappa**: tutti i dispositivi stanno sotto il coordinatore, con collegamenti tratteggiati e un invito a premere "Aggiorna mappa".
+1. **Router, percorso verso il coordinatore**: la voce della tabella di instradamento del router con destinazione 0 (il coordinatore). È il percorso che usano davvero i suoi messaggi.
+2. **Router, percorso dal coordinatore**: la catena delle tabelle di instradamento a partire dal coordinatore, salto per salto.
+3. **Dispositivi finali**: il router che li dichiara figli nella tabella dei vicini (`relationship: 1`).
+4. **Solo se mancano i dati precedenti**, una stima: il percorso di costo minimo dal coordinatore (Dijkstra, costo da 1 a 7 in base all'LQI, come lo stack Zigbee). Il collegamento è disegnato tratteggiato e la lettura dice "stimato".
+
+Per ogni collegamento l'LQI è quello della **direzione peggiore**, perché Zigbee valuta un collegamento in base al suo lato più debole. Esempio reale: il coordinatore sente Ciabatta Salotto a 152, ma Ciabatta sente il coordinatore a 57, quindi la card mostra 57. I colori sono verde ≥ 120, giallo 60–119, rosso < 60. Un LQI 0 nelle tabelle dei vicini significa "non misurato" (dispositivi che dormono). Senza mappa, tutti i dispositivi stanno sotto il coordinatore con collegamenti tratteggiati.
+
+**Verifica del 5/12** sulla mappa reale: la prima versione stimava Termostato e Piscina ZB1 come collegati direttamente al coordinatore, mentre le tabelle di instradamento dicono che passano da USB 5 e da USB 4. Con le tabelle tutti i 16 collegamenti risultano verificati.
 
 ## 6. Interfaccia
 

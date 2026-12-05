@@ -355,7 +355,7 @@ class LuceNetworkCard extends HTMLElement {
     this._root.querySelector('[data-v="flow"]').textContent = this._t("flow");
     this._root.querySelector(".mtitle").textContent = c.title || this._t(this._z ? "zTitle" : "liveMap");
     this._root.querySelector(".mdesc").textContent = this._t(this._z ? "zDesc" : "mapDesc");
-    const lg = this._z ? [[ZCOL.good, "lgGood"], [ZCOL.fair, "lgFair"], [ZCOL.weak, "lgWeak"], [ZCOL.msg, "lgMsg"]] : [[COL.down, "lgDown"], [COL.up, "lgUp"], [COL.back, "lgBack"]];
+    const lg = this._z ? [[ZCOL.good, "lgGood"], [ZCOL.fair, "lgFair"], [ZCOL.weak, "lgWeak"], [ZCOL.msg, "lgMsg"], ["#8b96a3", "lgEst"]] : [[COL.down, "lgDown"], [COL.up, "lgUp"], [COL.back, "lgBack"]];
     this._el.lg.innerHTML = lg.map(([k, s]) => `<span><i style="background:${k}"></i>${esc(this._t(s))}</span>`).join("");
     this._el.hint.querySelector("span").textContent = this._t(this._z ? "zHint" : "hint");
     this._root.querySelector('[data-v="flow"]').hidden = this._z;
@@ -1129,7 +1129,7 @@ class LuceNetworkCard extends HTMLElement {
       if (this._z) {
         const zc = ZCOL[lqiClass(e.n.lqi)];
         ctx.strokeStyle = `${zc}${e.n.lqi == null ? "55" : "aa"}`;
-        ctx.lineWidth = Math.max(1.2, (e.n.type === "node" ? 2.4 : 1.6) * S); ctx.setLineDash(e.n.lqi == null ? [3, 4] : []);
+        ctx.lineWidth = Math.max(1.2, (e.n.type === "node" ? 2.4 : 1.6) * S); ctx.setLineDash(e.n.lqi == null ? [3, 4] : e.n.routeKnown === false ? [6, 4] : []);
       } else {
         ctx.strokeStyle = e.backhaul ? "rgba(179,155,255,0.5)" : e.n.linkUnknown || e.n.bridged ? "rgba(220,232,250,0.12)" : "rgba(220,232,250,0.2)";
         ctx.lineWidth = Math.max(1, (e.backhaul ? 2.2 : 1.3) * S); ctx.setLineDash(e.backhaul ? [] : [3, 4]);
@@ -1969,6 +1969,8 @@ Object.assign(STR.it, {
   q_good_l: "forte", q_fair_l: "medio", q_weak_l: "debole", q_none_l: "non noto", lastHop: "LQI dell'ultimo salto",
   ago_now: "adesso", ago_m: "{n} min fa", ago_h: "{n} h fa", ago_d: "{n} g fa", allGood: "Nessun collegamento debole",
   zSource: "Dati da Zigbee2MQTT.", path: "Percorso",
+  linkSrc: "Collegamento", srcRoute: "verificato (tabella di instradamento)", srcChild: "verificato (tabella dei vicini)", srcEst: "stimato dalla qualità del segnale",
+  lgEst: "Tratteggio: collegamento stimato",
 });
 Object.assign(STR.en, {
   zTitle: "Zigbee network",
@@ -1987,6 +1989,8 @@ Object.assign(STR.en, {
   q_good_l: "strong", q_fair_l: "fair", q_weak_l: "weak", q_none_l: "unknown", lastHop: "last-hop LQI",
   ago_now: "now", ago_m: "{n} min ago", ago_h: "{n} h ago", ago_d: "{n} d ago", allGood: "No weak links",
   zSource: "Data from Zigbee2MQTT.", path: "Path",
+  linkSrc: "Link", srcRoute: "verified (routing table)", srcChild: "verified (neighbour table)", srcEst: "estimated from signal quality",
+  lgEst: "Dashed: estimated link",
 });
 
 Object.assign(LuceNetworkCard.prototype, {
@@ -2067,6 +2071,8 @@ Object.assign(LuceNetworkCard.prototype, {
       s: String((l.source && l.source.ieeeAddr) || l.sourceIeeeAddr || "").toLowerCase(),
       t: String((l.target && l.target.ieeeAddr) || l.targetIeeeAddr || "").toLowerCase(),
       q: num(l.linkquality != null ? l.linkquality : l.lqi) || null, rel: l.relationship, /* 0 = not measured (sleepy child) */
+      /* entries of the TARGET's routing table whose next hop is the SOURCE */
+      routes: Array.isArray(l.routes) ? l.routes.filter((r) => r && r.status === "ACTIVE").map((r) => r.destinationAddress) : [],
     })) : null;
     return this._zBuild(list, links, coordMeta);
   },
@@ -2087,22 +2093,27 @@ Object.assign(LuceNetworkCard.prototype, {
     }
     const key = (ieee) => (ieee && ieee === coord.ieee ? "coord" : `z:${ieee}`);
     if (links) {
-      const adj = new Map(), childOf = new Map();
-      const put = (a, b, q) => {
-        if (!adj.has(a)) adj.set(a, new Map());
-        const m = adj.get(a);
-        if (!m.has(b) || (q || 0) > (m.get(b) || 0)) m.set(b, q);
-      };
+      const adj = new Map(), childOf = new Map(), heard = new Map(), rt = new Map();
+      /* heard: what T reports hearing from S. A link is as good as its weaker direction. */
       for (const l of links) {
         const S = key(l.s), T = key(l.t);
         if (!byId.has(S) || !byId.has(T) || S === T) continue;
-        put(S, T, l.q); put(T, S, l.q);
+        if (l.q != null) heard.set(`${S}>${T}`, Math.max(heard.get(`${S}>${T}`) || 0, l.q));
+        if (!adj.has(S)) adj.set(S, new Map());
+        if (!adj.has(T)) adj.set(T, new Map());
+        adj.get(S).set(T, null); adj.get(T).set(S, null);
+        for (const dest of l.routes || []) { if (!rt.has(T)) rt.set(T, new Map()); rt.get(T).set(dest, S); }
         /* entry in T's neighbour table: relationship 1 = S is T's child */
         if (l.rel === 1 && byId.get(S).role !== "Router" && S !== "coord") {
           const cur = childOf.get(S);
           if (!cur || (l.q || 0) > (cur.q || 0)) childOf.set(S, { p: T, q: l.q });
         }
       }
+      const linkQ = (a, b) => {
+        const x = heard.get(`${a}>${b}`), y = heard.get(`${b}>${a}`);
+        return x != null && y != null ? Math.min(x, y) : x != null ? x : y != null ? y : null;
+      };
+      for (const [a, m] of adj) for (const b of m.keys()) m.set(b, linkQ(a, b));
       const isRouter = (id) => id === "coord" || (byId.get(id) && byId.get(id).role === "Router");
       /* Zigbee-style route cost per link (1 best … 7 worst), shortest path from the coordinator */
       const cost = (q) => (q == null ? 7 : q >= 200 ? 1 : q >= 150 ? 2 : q >= 110 ? 3 : q >= 80 ? 4 : q >= 50 ? 5 : q >= 25 ? 6 : 7);
@@ -2118,13 +2129,44 @@ Object.assign(LuceNetworkCard.prototype, {
           if (!dist.has(o) || nd < dist.get(o)) { dist.set(o, nd); const r = byId.get(o); r.parent = u; r.lqi = q; }
         }
       }
+      /* Real paths: follow the routing tables hop by hop from the coordinator */
+      const routeFromCoord = (dest) => {
+        const hops = ["coord"];
+        let cur = "coord";
+        for (let k = 0; k < 10; k++) {
+          const nh = rt.get(cur) && rt.get(cur).get(Number(byId.get(dest).nwk));
+          if (!nh || hops.includes(nh)) break;
+          hops.push(nh); cur = nh;
+          if (cur === dest) return hops;
+        }
+        return cur !== "coord" && adj.get(cur) && adj.get(cur).has(dest) ? [...hops, dest] : null;
+      };
+      this._zHasRoutes = rt.size > 0;
+      const routers = items.filter((n) => n.role === "Router");
+      for (const r of routers) {
+        /* upward: the router's own route to the coordinator (destination 0) is what its messages use */
+        const up = rt.get(r.id) && rt.get(r.id).get(0);
+        if (up && up !== r.id && byId.has(up)) {
+          let a = up, guard = 0, cyc = false;
+          while (a && a !== "coord" && guard++ < 30) { if (a === r.id) { cyc = true; break; } a = byId.get(a) && byId.get(a).parent; }
+          if (!cyc) { r.parent = up; r.lqi = linkQ(r.id, up); r.routeKnown = true; continue; }
+        }
+        const path = routeFromCoord(r.id);
+        if (!path) { r.routeKnown = false; continue; }
+        const p = path[path.length - 2];
+        let a = p, guard = 0, cyc = false;
+        while (a && a !== "coord" && guard++ < 30) { if (a === r.id) { cyc = true; break; } a = byId.get(a) && byId.get(a).parent; }
+        if (cyc) { r.routeKnown = false; continue; }
+        r.parent = p; r.lqi = linkQ(r.id, p); r.routeKnown = true;
+      }
       for (const n of items) {
         if (n.type !== "device" || n.role === "Router") continue;
         const ch = childOf.get(n.id);
-        if (ch) { n.parent = ch.p; n.lqi = ch.q; continue; }
+        if (ch) { n.parent = ch.p; n.lqi = ch.q; n.routeKnown = true; continue; }
         let best = null;
         for (const [o, q] of adj.get(n.id) || []) if (isRouter(o) && (!best || (q || 0) > (best.q || 0))) best = { o, q };
         if (best) { n.parent = best.o; n.lqi = best.q; }
+        n.routeKnown = false;
       }
     }
     for (const n of items) if (n.type === "device" && n.lqi == null) { n.lqi = n.lqiLive; n.lqiIsLive = n.lqiLive != null; }
@@ -2149,6 +2191,7 @@ Object.assign(LuceNetworkCard.prototype, {
       const links = [];
       R.forEach(([, p, q], i) => links.push({ s: `r${i}`, t: p === "coord" ? "c0" : p.slice(2), q, rel: 0 }));
       E.forEach(([, p, q], i) => links.push({ s: `e${i}`, t: p === "coord" ? "c0" : p.slice(2), q, rel: 1 }));
+      R.forEach(([, p], i) => { if (p !== "coord") links.push({ s: p.slice(2), t: "c0", q: null, rel: 2, routes: [1000 + i] }); else links.push({ s: `r${i}`, t: "c0", q: null, rel: 2, routes: [1000 + i] }); });
       this._zd = { list, links };
     }
     const g = this._zBuild(this._zd.list.map((x) => ({ ...x })), this._zd.links, { ieee: "c0", model: "SkyConnect", maker: "Nabu Casa", online: true });
@@ -2191,7 +2234,7 @@ Object.assign(LuceNetworkCard.prototype, {
     this._zScanFail = false;
     if (!this._config.demo && this._hass) {
       const base = (this._zInfo && this._zInfo.base) || this._config.base_topic || "zigbee2mqtt";
-      this._hass.callService("mqtt", "publish", { topic: `${base}/bridge/request/networkmap`, payload: JSON.stringify({ type: "raw", routes: false }) });
+      this._hass.callService("mqtt", "publish", { topic: `${base}/bridge/request/networkmap`, payload: JSON.stringify({ type: "raw", routes: true }) });
     } else setTimeout(() => { this._zScanAt = null; this._liveText(); }, 4000);
     this._liveText();
   },
@@ -2299,6 +2342,7 @@ ${this._zStat(this._t("avgLqi"), avg == null ? "–" : avg, "/ 255", avg ? (100 
     if (n.battery != null) stats.push(this._zStat(this._t("battery"), n.battery, "%", n.battery, n.battery < 20 ? ZCOL.weak : n.battery < 40 ? ZCOL.fair : ZCOL.good, ""));
     else if (n.type === "node" || n.type === "gateway") stats.push(this._zStat(this._t("devicesZ"), this._zCount(n), "", 100, ZCOL.ha, ""));
     const grid = [[this._t("path"), this._pathText(n)]];
+    if (n.type !== "gateway") grid.push([this._t("linkSrc"), n.routeKnown ? (n.role === "Router" ? this._t("srcRoute") : this._t("srcChild")) : this._t("srcEst")]);
     if (n.act) grid.push([this._t("lastMsg"), this._ago(n.act)]);
     if (n.model) grid.push([this._t("model"), n.model]);
     if (n.maker) grid.push([this._t("maker"), n.maker]);
