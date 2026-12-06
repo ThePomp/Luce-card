@@ -2151,7 +2151,15 @@ Object.assign(LuceNetworkCard.prototype, {
           while (a && a !== "coord" && guard++ < 30) { if (a === r.id) { cyc = true; break; } a = byId.get(a) && byId.get(a).parent; }
           if (!cyc) { r.parent = up; r.lqi = linkQ(r.id, up); r.routeKnown = true; continue; }
         }
-        const path = routeFromCoord(r.id);
+        let path = routeFromCoord(r.id);
+        if (!path) {
+          /* routing table of the router unreadable: the coordinator's route to one of its children still passes through it */
+          for (const [cid, ch] of childOf) {
+            if (ch.p !== r.id) continue;
+            const cp = routeFromCoord(cid), i = cp ? cp.indexOf(r.id) : -1;
+            if (i > 0) { path = cp.slice(0, i + 1); break; }
+          }
+        }
         if (!path) { r.routeKnown = false; continue; }
         const p = path[path.length - 2];
         let a = p, guard = 0, cyc = false;
