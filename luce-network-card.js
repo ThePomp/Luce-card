@@ -2093,7 +2093,7 @@ Object.assign(LuceNetworkCard.prototype, {
     }
     const key = (ieee) => (ieee && ieee === coord.ieee ? "coord" : `z:${ieee}`);
     if (links) {
-      const adj = new Map(), childOf = new Map(), heard = new Map(), rt = new Map();
+      const adj = new Map(), childOf = new Map(), parentOf = new Map(), heard = new Map(), rt = new Map();
       /* heard: what T reports hearing from S. A link is as good as its weaker direction. */
       for (const l of links) {
         const S = key(l.s), T = key(l.t);
@@ -2103,6 +2103,8 @@ Object.assign(LuceNetworkCard.prototype, {
         if (!adj.has(T)) adj.set(T, new Map());
         adj.get(S).set(T, null); adj.get(T).set(S, null);
         for (const dest of l.routes || []) { if (!rt.has(T)) rt.set(T, new Map()); rt.get(T).set(dest, S); }
+        /* relationship 0 = S is T's parent (the router T joined through) */
+        if (l.rel === 0 && S !== T) { const cur = parentOf.get(T); if (!cur || (l.q || 0) > (cur.q || 0)) parentOf.set(T, { p: S, q: l.q }); }
         /* entry in T's neighbour table: relationship 1 = S is T's child */
         if (l.rel === 1 && byId.get(S).role !== "Router" && S !== "coord") {
           const cur = childOf.get(S);
@@ -2160,8 +2162,11 @@ Object.assign(LuceNetworkCard.prototype, {
             if (i > 0) { path = cp.slice(0, i + 1); break; }
           }
         }
-        if (!path) { r.routeKnown = false; continue; }
-        const p = path[path.length - 2];
+        let p = path ? path[path.length - 2] : null;
+        /* the joined parent (neighbour table) wins over a route inferred through a clearly weaker link */
+        const jp = parentOf.get(r.id);
+        if (jp && jp.p !== p && isRouter(jp.p) && (!p || (linkQ(r.id, jp.p) || 0) > (linkQ(r.id, p) || 0) + 20)) p = jp.p;
+        if (!p) { r.routeKnown = false; continue; }
         let a = p, guard = 0, cyc = false;
         while (a && a !== "coord" && guard++ < 30) { if (a === r.id) { cyc = true; break; } a = byId.get(a) && byId.get(a).parent; }
         if (cyc) { r.routeKnown = false; continue; }
