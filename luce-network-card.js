@@ -2067,13 +2067,26 @@ Object.assign(LuceNetworkCard.prototype, {
       });
     }
     const coordMeta = { ieee: coordIeee, model: (coordDev && coordDev.model) || "", maker: (coordDev && coordDev.manufacturer) || "", online: this._zInfo.bridgeOn !== false, entity: bridgeEnt };
-    const links = map ? map.links.map((l) => ({
-      s: String((l.source && l.source.ieeeAddr) || l.sourceIeeeAddr || "").toLowerCase(),
-      t: String((l.target && l.target.ieeeAddr) || l.targetIeeeAddr || "").toLowerCase(),
-      q: num(l.linkquality != null ? l.linkquality : l.lqi) || null, rel: l.relationship, /* 0 = not measured (sleepy child) */
+    /* Routers that fail to answer a scan (failed: routingTable) keep the routes of the last scan that read them */
+    const MK = `${TAG}:zroutes`;
+    if (!this._zStore) { try { this._zStore = JSON.parse(localStorage.getItem(MK)) || {}; } catch (e) { this._zStore = {}; } }
+    const st = this._zStore;
+    const failed = new Set(map ? map.nodes.filter((nd) => (nd.failed || []).includes("routingTable")).map((nd) => String(nd.ieeeAddr).toLowerCase()) : []);
+    const links = map ? map.links.map((l) => {
+      const s = String((l.source && l.source.ieeeAddr) || l.sourceIeeeAddr || "").toLowerCase();
+      const t = String((l.target && l.target.ieeeAddr) || l.targetIeeeAddr || "").toLowerCase();
+      let routes = Array.isArray(l.routes) ? l.routes.filter((r) => r && r.status === "ACTIVE").map((r) => r.destinationAddress) : [];
       /* entries of the TARGET's routing table whose next hop is the SOURCE */
-      routes: Array.isArray(l.routes) ? l.routes.filter((r) => r && r.status === "ACTIVE").map((r) => r.destinationAddress) : [],
-    })) : null;
+      if (failed.has(t)) routes = (st[t] && st[t][s]) || [];
+      return { s, t, q: num(l.linkquality != null ? l.linkquality : l.lqi) || null, rel: l.relationship, /* 0 = not measured (sleepy child) */ routes };
+    }) : null;
+    if (links && this._zStoreTs !== this._zInfo.mapTs) {
+      this._zStoreTs = this._zInfo.mapTs;
+      const fresh = {};
+      for (const l of links) if (!failed.has(l.t)) (fresh[l.t] = fresh[l.t] || {})[l.s] = l.routes;
+      Object.assign(st, fresh);
+      try { localStorage.setItem(MK, JSON.stringify(st)); } catch (e) { /* storage unavailable */ }
+    }
     return this._zBuild(list, links, coordMeta);
   },
 
