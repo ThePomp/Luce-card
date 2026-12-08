@@ -722,7 +722,18 @@ class LuceNetworkCard extends HTMLElement {
       const mac = normMac(a.mac_address);
       if (mac) this._gMacs.add(mac);
       if (!online && !showOff) continue;
-      if (mac && seen.has(mac)) continue;
+      if (mac && seen.has(mac)) {
+        /* already added by another source (Deco, NetAlertX…): Google knows which point serves it */
+        const ex = items.find((n) => n.type === "device" && n.mac && normMac(n.mac) === mac);
+        const nd = nodeOf.get(ap);
+        if (ex && nd && nd !== anchor && ex.source !== "google_wifi_insights") {
+          const w = /wired/i.test(a.connection_type || "") && !/wireless/i.test(a.connection_type || "");
+          ex.parent = nd.id; ex.link = w ? "wired" : "wifi"; ex.band = w ? null : parseBand(a.wireless_band) || ex.band;
+          if (ex.down == null) ex.down = num(a.download_mbps) == null ? null : num(a.download_mbps) * 125000;
+          if (ex.up == null) ex.up = num(a.upload_mbps) == null ? null : num(a.upload_mbps) * 125000;
+        }
+        continue;
+      }
       if (mac) seen.add(mac);
       let name = String(a.ha_device_name || a.google_name || a.name || a.device_name || "").trim();
       if (!name || /^unnamed/i.test(name)) name = (mac && nx.get(mac)) || a.ip_address || name || "?";
