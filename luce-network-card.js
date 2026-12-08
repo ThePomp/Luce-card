@@ -724,7 +724,7 @@ class LuceNetworkCard extends HTMLElement {
       if (!online && !showOff) continue;
       if (mac && seen.has(mac)) continue;
       if (mac) seen.add(mac);
-      let name = String(a.ha_device_name || a.google_name || a.device_name || "").trim();
+      let name = String(a.ha_device_name || a.google_name || a.name || a.device_name || "").trim();
       if (!name || /^unnamed/i.test(name)) name = (mac && nx.get(mac)) || a.ip_address || name || "?";
       const node = nodeOf.get(ap) || anchor;
       const wired = /wired/i.test(a.connection_type || "") && !/wireless/i.test(a.connection_type || "");
@@ -733,7 +733,7 @@ class LuceNetworkCard extends HTMLElement {
         id: mac ? `mac:${mac}` : `gwi:${a.gwi_item_id || a.ip_address || name}`, type: "device", source: "google_wifi_insights", entity,
         name, mac: a.mac_address, ip: a.ip_address, online, parent: node.id, link: wired ? "wired" : "wifi", band: wired ? null : parseBand(a.wireless_band),
         down: mbps(a.download_mbps), up: mbps(a.upload_mbps), signal: num(a.rssi), quality: a.signal_quality || null,
-        hint: `${a.google_name || ""} ${(mac && nx.get(mac)) || ""}`, maker: (mac && this._nxVendor.get(mac)) || undefined,
+        hint: `${a.google_name || a.name || ""} ${(mac && nx.get(mac)) || ""}`, maker: (mac && this._nxVendor.get(mac)) || undefined,
       });
     }
   }
