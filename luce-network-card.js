@@ -608,7 +608,7 @@ class LuceNetworkCard extends HTMLElement {
           if (n.signal == null) n.signal = m.signal;
         }
       }
-      if (!n.kind && c.kinds) { for (const [k, v] of Object.entries(c.kinds)) { const kk = String(k).toLowerCase(); if ([n.name, n.mac, n.entity, n.id].some((f) => f && String(f).toLowerCase().includes(kk))) { n.kind = v; break; } } }
+      if (c.kinds && n.type === "device") { for (const [k, v] of Object.entries(c.kinds)) { const kk = String(k).toLowerCase(); if ([n.name, n.mac, n.entity, n.id].some((f) => f && String(f).toLowerCase().includes(kk))) { n.kind = v; break; } } }
       if (!n.kind) n.kind = n.type === "node" ? "router" : guessKind(`${n.name} ${n.entity ? String(n.entity).split(".").pop().replace(/_/g, " ") : ""} ${n.model || ""} ${n.maker || ""} ${n.hint || ""}`);
     }
     for (const n of items) {
