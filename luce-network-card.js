@@ -608,6 +608,7 @@ class LuceNetworkCard extends HTMLElement {
           if (n.signal == null) n.signal = m.signal;
         }
       }
+      if (!n.kind && c.kinds) { for (const [k, v] of Object.entries(c.kinds)) { const kk = String(k).toLowerCase(); if ([n.name, n.mac, n.entity, n.id].some((f) => f && String(f).toLowerCase().includes(kk))) { n.kind = v; break; } } }
       if (!n.kind) n.kind = n.type === "node" ? "router" : guessKind(`${n.name} ${n.entity ? String(n.entity).split(".").pop().replace(/_/g, " ") : ""} ${n.model || ""} ${n.maker || ""} ${n.hint || ""}`);
     }
     for (const n of items) {
@@ -695,7 +696,7 @@ class LuceNetworkCard extends HTMLElement {
       if (a.gwi_metric === "mesh_quality") { p.root = a.is_root === true; p.quality = OFF_STATES.has(String(s.state)) ? null : s.state; }
       else if (a.gwi_metric === "online") { p.online = s.state === "on"; p.entity = s.entity_id; }
       else if (a.gwi_metric === "ip_address" && !OFF_STATES.has(String(s.state))) p.ip = s.state;
-      else if (a.gwi_metric === "backhaul_type" && !OFF_STATES.has(String(s.state))) p.backhaul = /wire|ethernet|lan/i.test(s.state) && !/wireless/i.test(s.state) ? "wired" : "wifi";
+      else if (a.gwi_metric === "backhaul_type" && !OFF_STATES.has(String(s.state))) p.backhaul = /mesh|wireless|wifi|mhz|ghz/i.test(s.state) ? "wifi" : /wan|wire|ethernet|\blan/i.test(s.state) ? "wired" : "wifi";
       else if (a.gwi_metric === "hardware_type" && !OFF_STATES.has(String(s.state))) p.model = s.state;
       else if (a.gwi_metric === "clients" && Array.isArray(a.client_details)) p.details = a.client_details;
       P.set(id, p);
@@ -1145,8 +1146,8 @@ class LuceNetworkCard extends HTMLElement {
         ctx.strokeStyle = `${zc}${e.n.lqi == null ? "55" : "aa"}`;
         ctx.lineWidth = Math.max(1.2, (e.n.type === "node" ? 2.4 : 1.6) * S); ctx.setLineDash(e.n.lqi == null ? [3, 4] : e.n.routeKnown === false ? [6, 4] : []);
       } else {
-        ctx.strokeStyle = e.backhaul ? "rgba(179,155,255,0.5)" : e.n.linkUnknown || e.n.bridged ? "rgba(220,232,250,0.12)" : "rgba(220,232,250,0.2)";
-        ctx.lineWidth = Math.max(1, (e.backhaul ? 2.2 : 1.3) * S); ctx.setLineDash(e.backhaul ? [] : [3, 4]);
+        ctx.strokeStyle = e.n.quality === "weak" ? "rgba(255,95,176,0.85)" : e.backhaul ? "rgba(179,155,255,0.5)" : e.n.linkUnknown || e.n.bridged ? "rgba(220,232,250,0.12)" : "rgba(220,232,250,0.2)";
+        ctx.lineWidth = Math.max(1, (e.backhaul || e.n.quality === "weak" ? 2.2 : 1.3) * S); ctx.setLineDash(e.backhaul ? [] : [3, 4]);
       }
       ctx.beginPath();
       for (let i = 0; i <= 24; i++) { const [x, y] = this._at(e, i / 24); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
