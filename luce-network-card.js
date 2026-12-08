@@ -697,6 +697,7 @@ class LuceNetworkCard extends HTMLElement {
       else if (a.gwi_metric === "ip_address" && !OFF_STATES.has(String(s.state))) p.ip = s.state;
       else if (a.gwi_metric === "backhaul_type" && !OFF_STATES.has(String(s.state))) p.backhaul = /wire|ethernet|lan/i.test(s.state) && !/wireless/i.test(s.state) ? "wired" : "wifi";
       else if (a.gwi_metric === "hardware_type" && !OFF_STATES.has(String(s.state))) p.model = s.state;
+      else if (a.gwi_metric === "clients" && Array.isArray(a.client_details)) p.details = a.client_details;
       P.set(id, p);
     }
     const nodeOf = new Map();
@@ -714,20 +715,22 @@ class LuceNetworkCard extends HTMLElement {
       }));
     }
     const seen = new Set(items.filter((n) => n.mac).map((n) => normMac(n.mac)));
-    for (const s of cls) {
-      const a = s.attributes, mac = normMac(a.mac_address);
+    /* lite mode: clients are listed in the client_details attribute of each point's "clients" sensor */
+    const rows = cls.map((s) => ({ a: s.attributes, online: s.state === "on", entity: s.entity_id, ap: s.attributes.ap_id }));
+    for (const p of P.values()) for (const d of p.details || []) rows.push({ a: d, online: true, entity: null, ap: p.id });
+    for (const { a, online, entity, ap } of rows) {
+      const mac = normMac(a.mac_address);
       if (mac) this._gMacs.add(mac);
-      const online = s.state === "on";
       if (!online && !showOff) continue;
       if (mac && seen.has(mac)) continue;
       if (mac) seen.add(mac);
       let name = String(a.ha_device_name || a.google_name || a.device_name || "").trim();
       if (!name || /^unnamed/i.test(name)) name = (mac && nx.get(mac)) || a.ip_address || name || "?";
-      const node = nodeOf.get(a.ap_id) || anchor;
+      const node = nodeOf.get(ap) || anchor;
       const wired = /wired/i.test(a.connection_type || "") && !/wireless/i.test(a.connection_type || "");
       const mbps = (v) => { const x = num(v); return x == null ? null : x * 125000; };
       add({
-        id: mac ? `mac:${mac}` : `gwi:${a.gwi_item_id}`, type: "device", source: "google_wifi_insights", entity: s.entity_id,
+        id: mac ? `mac:${mac}` : `gwi:${a.gwi_item_id || a.ip_address || name}`, type: "device", source: "google_wifi_insights", entity,
         name, mac: a.mac_address, ip: a.ip_address, online, parent: node.id, link: wired ? "wired" : "wifi", band: wired ? null : parseBand(a.wireless_band),
         down: mbps(a.download_mbps), up: mbps(a.upload_mbps), signal: num(a.rssi), quality: a.signal_quality || null,
         hint: `${a.google_name || ""} ${(mac && nx.get(mac)) || ""}`, maker: (mac && this._nxVendor.get(mac)) || undefined,
