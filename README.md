@@ -184,6 +184,7 @@ devices:
 | `stale_after` | Minutes without updates before the "data stuck" alert, default 5 |
 | `demo` | Sample data, no entities needed |
 | `kinds` | Override the drawing of auto-discovered devices: `{ "caldaia": thermo, "aa:bb:cc": camera }`. Each key is matched (case-insensitive, substring) against the name, MAC or entity id |
+| `parents` | Move auto-discovered devices under a node when the router reports the wrong one: `{ "sky": Salotto, "webos": Salotto }`. Keys match name, MAC or entity like `kinds`; the value is the node name, room or id |
 | `wan` | `down`, `up`, `online` (entity, on = up), `name`, `label` (e.g. 5G, FTTH) |
 | `nodes[]` | `entity`, `id`, `name`, `parent`, `kind`, `model`, `room`, `link` (`wired`/`wifi`), `band`, `down`, `up`, `signal`, `online`, `count`, `google`, `lan_ip` |
 | `devices[]` | `entity`, `id`, `name`, `parent` (node `id`, entity or name; default the router), `kind`, `link`, `band`, `down`, `up`, `signal`, `online`, `ip`, `mac`, `room` |
