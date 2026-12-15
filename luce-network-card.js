@@ -948,6 +948,7 @@ class LuceNetworkCard extends HTMLElement {
 
   /* ---------------------------------------------------------------- layout */
   _layout() {
+    if (this._config.plan) return this._layoutPlan();
     const g = this._graph;
     this._layoutW = this._W; this._layoutH = this._H;
     const SP = 68, R0 = 98, DR = 68;
@@ -1033,7 +1034,11 @@ class LuceNetworkCard extends HTMLElement {
     g.floor = [x0 - m, y0 - m, x1 + m, y1 + m];
   }
 
-  _computeFit() { this._fit = this._fitFor(this._graph.floor); }
+  _computeFit() {
+    const pl = this._config.plan;
+    if (pl) { const iw = pl.width || 1344, ih = pl.height || 756; this._fit = { s: Math.min(this._W / iw, (this._H - 6) / ih), iw, ih, cx: 0, cy: 0, oy: 0 }; return; }
+    this._fit = this._fitFor(this._graph.floor);
+  }
   _fitFor(floor) {
     const [x0, y0, x1, y1] = floor;
     const pts = [[x0, y0, 70], [x1, y0, 0], [x1, y1, -22], [x0, y1, 0], [x1, y0, 40], [x0, y1, 40]];
@@ -1048,6 +1053,7 @@ class LuceNetworkCard extends HTMLElement {
   /* world (x,y,z) → screen */
   _P(x, y, z = 0) {
     const f = this._fit, S = f.s * this._zoom;
+    if (f.iw) return [this._W / 2 + (x - f.iw / 2) * S + this._panX, this._H / 2 + (y - f.ih / 2) * S + this._panY];
     return [this._W / 2 + ((x - y) * ISO_X - f.cx) * S + this._panX, this._H / 2 + f.oy + ((x + y) * ISO_Y - z * Z_K - f.cy) * S + this._panY];
   }
 
@@ -1079,6 +1085,7 @@ class LuceNetworkCard extends HTMLElement {
   }
 
   _drawMap(ctx, dt, t) {
+    if (this._config.plan) return this._drawPlan(ctx, dt, t);
     if (!this._fit) this._computeFit();
     const g = this._graph, S = this._fit.s * this._zoom;
     this._S = S;
@@ -1644,6 +1651,96 @@ class LuceNetworkCard extends HTMLElement {
 
   _rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
   _clip(ctx, s, maxW) { if (ctx.measureText(s).width <= maxW) return s; while (s.length > 3 && ctx.measureText(`${s}…`).width > maxW) s = s.slice(0, -1); return `${s}…`; }
+
+
+  /* ------------------------------------------------------ plan (image) view */
+  /* config.plan = { image, width, height, positions: { "@Studio": [x, y], "sky": [x, y] } } — pixel coordinates on the image.
+     "@name" places a node (name, room or id, "@switch" = the LAN switch, "@internet"); any other key matches devices like `kinds`. */
+  _layoutPlan() {
+    const g = this._graph, pl = this._config.plan, pos = Object.entries(pl.positions || {});
+    this._layoutW = this._W; this._layoutH = this._H;
+    if (!this._planImg || this._planSrc !== pl.image) {
+      const im = new Image(); im.onload = () => { this._planOk = true; }; im.src = String(pl.image).startsWith("var:") ? window[pl.image.slice(4)] || "" : pl.image;
+      this._planImg = im; this._planSrc = pl.image; this._planOk = false;
+    }
+    const iw = pl.width || 1344, ih = pl.height || 756;
+    const hit = (n) => {
+      for (const [k, v] of pos) {
+        const kk = String(k).toLowerCase();
+        if (kk.startsWith("@")) {
+          const w = kk.slice(1);
+          if (n.type === "internet" ? w === "internet" : n.type === "device" || n.type === "cluster" ? false : w === "switch" ? n.kind === "switch" : [n.name, n.room, n.id].some((f) => f && String(f).toLowerCase() === w)) return v;
+        } else if (n.type === "device" && [n.name, n.mac, n.entity, n.id].some((f) => f && String(f).toLowerCase().includes(kk))) return v;
+      }
+      return null;
+    };
+    for (const n of g.items) { const v = hit(n); if (v) { n.wx = v[0]; n.wy = v[1]; n._fixed = true; } else { n.wx = null; n.wy = null; } }
+    if (g.internet.wx == null) { g.internet.wx = 70; g.internet.wy = 50; }
+    if (g.gateway.wx == null) { g.gateway.wx = iw / 2; g.gateway.wy = ih / 2; }
+    /* anything not placed explicitly fans out around its parent */
+    const per = new Map();
+    for (let pass = 0; pass < 4; pass++) for (const n of g.items) {
+      if (n.wx != null) continue;
+      const p = n.parent && g.byId.get(n.parent);
+      if (!p || p.wx == null) continue;
+      const i = per.get(p.id) || 0; per.set(p.id, i + 1);
+      const a = -Math.PI / 2 + i * 0.9, r = 34 + 16 * Math.floor(i / 7);
+      n.wx = clamp(p.wx + Math.cos(a) * r, 8, iw - 8); n.wy = clamp(p.wy + Math.sin(a) * r, 8, ih - 8);
+    }
+    for (const n of g.items) { if (n.wx == null) { n.wx = iw / 2; n.wy = ih / 2; } n._zone = 0; }
+    g.floor = [0, 0, iw, ih];
+    this._fit = null;
+  }
+
+  _drawPlan(ctx, dt, t) {
+    if (!this._fit) this._computeFit();
+    const g = this._graph, f = this._fit, S = f.s * this._zoom;
+    this._S = S;
+    this._el.zl.textContent = `${Math.round(this._zoom * 100)}%`;
+    const focus = this._focusSet(), alpha = (id) => (!focus || focus.has(id) ? 1 : 0.2);
+    const [x0, y0] = this._P(0, 0), [x1, y1] = this._P(f.iw, f.ih);
+    ctx.fillStyle = "#12171c"; ctx.fillRect(0, 0, this._W, this._H);
+    if (this._planOk) { ctx.drawImage(this._planImg, x0, y0, x1 - x0, y1 - y0); ctx.fillStyle = focus ? "rgba(8,12,18,0.38)" : "rgba(8,12,18,0.12)"; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); }
+    const lw = Math.max(1.2, 1.8 * S);
+    /* links */
+    const items = g.items.filter((n) => n.wx != null);
+    for (const n of items) {
+      const p = n.parent && g.byId.get(n.parent);
+      if (!p) continue;
+      const [ax, ay] = this._P(p.wx, p.wy), [bx, by] = this._P(n.wx, n.wy);
+      const wifi = n.link === "wifi", back = n.type === "node" && p.type !== "internet";
+      ctx.globalAlpha = alpha(n.id) * (n.online === false ? 0.4 : 1) * (focus ? 1 : n.type === "device" ? 0.55 : 0.95);
+      ctx.strokeStyle = n.quality === "weak" ? "rgba(255,95,176,0.95)" : wifi ? (back ? "rgba(179,155,255,0.95)" : "rgba(120,190,255,0.9)") : "#3ddc97";
+      ctx.lineWidth = n.type === "device" ? lw * 0.8 : lw * 1.8; ctx.setLineDash(wifi && !back ? [2, 5] : []); ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(ax, ay);
+      if (wifi) { const k = Math.min(60, Math.hypot(bx - ax, by - ay) * 0.18); ctx.quadraticCurveTo((ax + bx) / 2, Math.min(ay, by) - k, bx, by); } else ctx.lineTo(bx, by);
+      ctx.stroke(); ctx.setLineDash([]);
+    }
+    /* objects */
+    this._hits = [];
+    const rank = (n) => (n.type === "device" || n.type === "cluster" ? 0 : n.type === "internet" ? 3 : 1);
+    for (const n of items.slice().sort((a, b) => rank(a) - rank(b))) {
+      const [x, y] = this._P(n.wx, n.wy), sel = n.id === this._sel, off = n.online === false;
+      const isNode = n.type === "node" || n.type === "gateway", isNet = n.type === "internet", sw = n.kind === "switch";
+      const r = isNet ? 15 : isNode ? (sw ? 10 : 13) : n.type === "cluster" ? 8 : 6.2;
+      const R = Math.max(r * 0.6, r * Math.min(1.3, 0.55 + S * 0.6));
+      ctx.globalAlpha = alpha(n.id) * (off ? 0.5 : 1);
+      ctx.save(); ctx.shadowColor = "rgba(0,0,0,0.55)"; ctx.shadowBlur = 5; ctx.shadowOffsetY = 2;
+      ctx.fillStyle = sel ? COL.warn : "#fff"; ctx.beginPath(); ctx.arc(x, y, R + 2.6, 0, TAU); ctx.fill(); ctx.restore();
+      ctx.fillStyle = off ? COL.bad : isNet ? "#f59e0b" : sw ? "#16a34a" : isNode ? "#2f9be6" : n.link === "wifi" ? "#5b6b80" : "#2f9d6a";
+      ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.fill();
+      if (isNode && !sw) { ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.6; ctx.lineCap = "round"; for (let i = 1; i <= 2; i++) { ctx.beginPath(); ctx.arc(x, y + R * 0.3, R * 0.28 * i + 0.5, -Math.PI * 0.8, -Math.PI * 0.2); ctx.stroke(); } ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(x, y + R * 0.3, 1.5, 0, TAU); ctx.fill(); }
+      /* name */
+      const nm = n.type === "internet" ? "Internet" : n.type === "cluster" ? `${n.count || ""}` : n.name;
+      const big = isNode || isNet;
+      ctx.font = `${big ? 700 : 600} ${big ? 12.5 : 10.5}px Inter,Roboto,sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "top";
+      ctx.lineWidth = 3.2; ctx.strokeStyle = "rgba(10,14,20,0.9)"; ctx.lineJoin = "round";
+      const label = this._clip(ctx, nm, 120);
+      ctx.strokeText(label, x, y + R + 4); ctx.fillStyle = "#fff"; ctx.fillText(label, x, y + R + 4);
+      this._hits.push({ id: n.id, x, y, r: Math.max(14, R + 8) });
+    }
+    ctx.globalAlpha = 1;
+  }
 
   /* ------------------------------------------------------------ flow view */
   _drawFlow(ctx, dt, t) {
